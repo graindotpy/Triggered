@@ -4,7 +4,8 @@
   --tr-color: #b8862b;
   --tr-ink: #1c1522;
   --tr-pale: #fbf4e4;
-  --tr-h: 18vh;
+  --tr-scale: 1;
+  --tr-h: calc(18vh * var(--tr-scale));
   --tr-length: 1.4s;
   /* The edges of a blade stroke: pointed where it starts, torn where it ends. */
   --tr-stroke: polygon(0 58%, 7% 22%, 19% 9%, 46% 4%, 71% 0, 90% 3%, 97% 0, 94.5% 17%, 100% 26%, 95.5% 41%, 98.5% 55%, 93% 66%, 96% 82%, 90% 90%, 66% 94%, 38% 100%, 16% 93%, 6% 80%);
@@ -18,8 +19,8 @@
   align-items: center;
   justify-items: center;
 }
-.triggered-stage.tr-size-small { --tr-h: 12vh; }
-.triggered-stage.tr-size-large { --tr-h: 29vh; }
+.triggered-stage.tr-size-small { --tr-h: calc(12vh * var(--tr-scale)); }
+.triggered-stage.tr-size-large { --tr-h: calc(29vh * var(--tr-scale)); }
 
 .triggered-stage .tr-strip {
   position: relative;
@@ -194,13 +195,12 @@
 
 /* Rip and green-screen animations are drawn by the script. */
 .triggered-stage .tr-canvas { display: block; font-family: "Modesto Condensed", "Signika", sans-serif; }
-.tr-rip .tr-canvas { width: 100vw; height: calc(var(--tr-h) * 2.9); }
-.tr-own .tr-canvas { width: min(var(--tr-w), calc(100vh * var(--tr-shape))); aspect-ratio: var(--tr-shape); --tr-w: 65vw; }
+.tr-rip .tr-canvas { width: 100vw; height: min(100vh, calc(var(--tr-h) * 2.9)); }
+.tr-own .tr-canvas { width: calc(min(var(--tr-w), calc(100vh * var(--tr-shape))) * var(--tr-scale)); aspect-ratio: var(--tr-shape); --tr-w: 65vw; }
 .tr-size-small .tr-canvas { --tr-w: 45vw; }
 .tr-size-large .tr-canvas { --tr-w: 85vw; }
 .tr-size-full .tr-canvas { --tr-w: 100vw; }
-/* Animations made to run off the sides of the screen would stop dead at a smaller size. */
-.tr-own:not(.tr-size-full) .tr-canvas { mask-image: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent); }
+.tr-soft .tr-canvas { mask-image: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent); }
 
 /* Clips. */
 .triggered-stage .tr-clip {
@@ -210,10 +210,10 @@
   object-fit: contain;
   animation: tr-flick-in var(--tr-flick) cubic-bezier(0.1, 0.8, 0.3, 1) both;
 }
-.triggered-stage.tr-size-small .tr-clip { height: 25vh; }
-.triggered-stage.tr-size-medium .tr-clip { height: 40vh; }
-.triggered-stage.tr-size-large .tr-clip { height: 65vh; }
-.triggered-stage.tr-size-full .tr-clip { width: 100vw; height: 100vh; animation-name: tr-fade-in; }
+.triggered-stage.tr-size-small .tr-clip { height: calc(25vh * var(--tr-scale)); }
+.triggered-stage.tr-size-medium .tr-clip { height: calc(40vh * var(--tr-scale)); }
+.triggered-stage.tr-size-large .tr-clip { height: calc(65vh * var(--tr-scale)); }
+.triggered-stage.tr-size-full .tr-clip { width: calc(100vw * var(--tr-scale)); height: calc(100vh * var(--tr-scale)); animation-name: tr-fade-in; }
 .triggered-stage.tr-leaving .tr-clip { animation: tr-flick-out var(--tr-flick) cubic-bezier(0.7, 0, 0.9, 0.3) both; }
 .triggered-stage.tr-size-full.tr-leaving .tr-clip { animation-name: tr-fade-out; }
 @keyframes tr-flick-in { from { translate: -100vw 0; } to { translate: 0; } }
@@ -250,6 +250,7 @@
 
 /* The preview: a strip as wide as the screen, shrunk to fit the window. */
 .triggered-editor .tr-frame {
+  font-family: "Modesto Condensed", "Signika", sans-serif;
   position: relative;
   overflow: hidden;
   border-radius: 4px;

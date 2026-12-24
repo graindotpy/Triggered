@@ -46,6 +46,7 @@ Every effect can also play a sound and run a macro.
 For a cut-in you can choose:
 
 - **Size.** Small, medium or large. None of them fills the screen, so the map stays in view.
+- **Size (%).** A slider for fine control, from 25 to 150. 100 is the normal size. A cut-in always crosses the whole screen, so a lower number makes it slimmer; clips and green-screen animations shrink as a whole.
 - **Show words** and **Show name.** Turn off either one, or both for a cut-in with only the art. Rip never shows a name, so it has only the first.
 - **Words.** Left empty, it says "Critical!", "Fumble!" or the number rolled.
 - **Colour.** Left empty, it's the player's own colour.

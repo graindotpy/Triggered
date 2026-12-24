@@ -142,13 +142,19 @@ export class TriggerEditor extends HandlebarsApplicationMixin(ApplicationV2) {
     this.#still = still(this.element.querySelector(".tr-frame"));
     this.#arrange(this.#trigger.size);
     // Words, colour and zoom show in the preview while they're being changed, not only afterwards.
-    this.element.addEventListener("input", event => isZoom(event) ? this.#place({}) : this.#preview());
+    this.element.addEventListener("input", event => {
+      // A slider reports its value to the form only when it's let go.
+      const slider = event.target.type === "range" ? event.target.closest("range-picker") : null;
+      const now = slider ? { [slider.name]: Number(event.target.value) } : {};
+      if ( isZoom(event) ) this.#still.arrange({ ...this.#where(), ...now });
+      else this.#preview(now);
+    });
     this.#listen(this.element.querySelector(".tr-frame"));
   }
 
   /** Draw the strip as the form has it now. */
-  async #preview() {
-    const trigger = this.#read();
+  async #preview(change = {}) {
+    const trigger = normalizeTrigger({ ...this.#read(), ...change });
     if ( !WITH_ART.includes(trigger.effect) ) return;
     // A half-typed path isn't worth asking the server for.
     if ( trigger.effect === "frame" && !(isFilePath(trigger.clip) && isVideo(trigger.clip)) ) trigger.clip = "";

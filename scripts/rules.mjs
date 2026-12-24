@@ -21,6 +21,7 @@ export const SIZES = ["small", "medium", "large", "full", "own"];
 /** How a cut-in's art sits until someone moves it: just filling the strip, at the upper middle of the picture. */
 export const ART = { artX: 50, artY: 32, zoom: 1 };
 export const MAX_ZOOM = 8;
+export const MIN_SCALE = 25, MAX_SCALE = 150;
 
 /**
  * Where a picture goes in the strip's window, in percent of the window. It always covers the window.
@@ -95,6 +96,8 @@ export function normalizeTrigger(data, makeId = () => "") {
     rolls: oneOf(rolls, ROLLS, "attack"),
     effect,
     size: oneOf(size, sizesFor(effect), "medium"),
+    // Fine control on top of the size, in percent.
+    scale: number(data.scale, MIN_SCALE, MAX_SCALE, 100),
     text: text(data.text),
     showWords: data.showWords !== false,
     showName: data.showName !== false,
