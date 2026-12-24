@@ -1,0 +1,170 @@
+/**
+ * What a trigger is, and which triggers a roll sets off.
+ * No Foundry globals here, so tests/rules.test.mjs can run it in Node.
+ */
+
+/** The module's id. It predates the "grainserver-" ids and worlds store their triggers under it, so it stays. */
+export const MOD = "chat-trigger";
+
+/** Special values of `actorId`: every character a player owns, and everyone. */
+export const PARTY = "party";
+export const ANYONE = "anyone";
+
+export const WHEN = ["critical", "fumble", "value"];
+export const ROLLS = ["attack", "any"];
+export const CUT_INS = ["slash", "cleave", "topple"];
+export const EFFECTS = [...CUT_INS, "screen", "token", "none"];
+export const SIZES = ["small", "medium", "large", "full", "own"];
+
+/** The sizes that make sense for an effect. */
+export function sizesFor(effect) {
+  if ( effect === "screen" ) return SIZES;
+  if ( effect === "token" ) return ["small", "medium", "large", "own"];
+  return ["small", "medium", "large"];
+}
+
+const FILE = /\.(webm|mp4|m4v|ogv|webp|gif|png|apng|jpe?g|avif|svg)$/i;
+const VIDEO = /\.(webm|mp4|m4v|ogv)$/i;
+
+/** Is this one real file, as opposed to a Sequencer database entry or a wildcard path? */
+export const isFilePath = path => FILE.test(String(path ?? "").split("?")[0]) && !String(path).includes("*");
+export const isVideo = path => VIDEO.test(String(path ?? "").split("?")[0]);
+
+const text = v => typeof v === "string" ? v.trim() : "";
+const oneOf = (v, list, fallback) => list.includes(v) ? v : fallback;
+const number = (v, min, max, fallback) => {
+  if ( v === null || v === undefined || v === "" ) return fallback;
+  const n = Number(v);
+  return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
+};
+
+/**
+ * A complete trigger from whatever is stored or submitted. Understands triggers saved by version 1
+ * (`{actorId, triggerValue, filePath, macroId}`).
+ * @param {object} data
+ * @param {() => string} [makeId]  Makes an id for a trigger that has none.
+ */
+export function normalizeTrigger(data, makeId = () => "") {
+  data ??= {};
+  let { effect, clip, when, value, rolls, size } = data;
+  if ( data.triggerValue !== undefined && when === undefined ) {
+    clip = text(data.filePath);
+    // Version 1 played everything on the token. Its video files were made to cross the screen; database entries weren't.
+    effect = !clip ? "none" : isFilePath(clip) ? "screen" : "token";
+    size = effect === "token" ? "own" : "medium";
+    when = "value";
+    value = data.triggerValue;
+    rolls = "any";
+  }
+  effect = oneOf(effect, EFFECTS, "slash");
+  return {
+    id: text(data.id) || makeId(),
+    enabled: data.enabled !== false,
+    actorId: text(data.actorId) || PARTY,
+    when: oneOf(when, WHEN, "critical"),
+    value: Math.round(number(value, 1, 20, 20)),
+    rolls: oneOf(rolls, ROLLS, "attack"),
+    effect,
+    size: oneOf(size, sizesFor(effect), "medium"),
+    text: text(data.text),
+    color: /^#[0-9a-f]{6}$/i.test(text(data.color)) ? text(data.color).toLowerCase() : "",
+    image: text(data.image),
+    focus: number(data.focus, 0, 100, 25),
+    clip: text(clip),
+    sound: text(data.sound),
+    volume: number(data.volume, 0, 1, 0.8),
+    macroId: text(data.macroId)
+  };
+}
+
+/** Every stored trigger, complete. Version 1 could also store the list as JSON text. */
+export function normalizeTriggers(raw) {
+  if ( typeof raw === "string" ) {
+    try { raw = JSON.parse(raw); } catch { raw = []; }
+  }
+  if ( !Array.isArray(raw) ) return [];
+  // Ids that don't change between reads, so a trigger saved by version 1 can be edited before it has been resaved.
+  return raw.filter(t => t && typeof t === "object").map((t, i) => normalizeTrigger(t, () => `v1-${i}`));
+}
+
+/**
+ * The number showing on a roll's d20: the one that counts, for advantage and disadvantage.
+ * Null for a roll that isn't a single d20 check (no d20, or several added together).
+ * @param {Roll} roll
+ */
+export function naturalD20(roll) {
+  const kept = [];
+  for ( const die of roll?.dice ?? [] ) {
+    if ( die.faces !== 20 ) continue;
+    for ( const r of die.results ?? [] ) if ( (r.active !== false) && !r.discarded && !r.rerolled ) kept.push(r.result);
+  }
+  return kept.length === 1 ? kept[0] : null;
+}
+
+/** Is this chat message an attack roll? dnd5e 6 has a message type for it, dnd5e 5 a flag. */
+export function isAttackMessage(message) {
+  return message?.type === "attack" || message?.flags?.dnd5e?.roll?.type === "attack";
+}
+
+/** Is this chat message a damage or healing roll? Those can be "critical" too, but aren't checks. */
+export function isDamageMessage(message) {
+  const type = message?.flags?.dnd5e?.roll?.type ?? message?.type;
+  return type === "damage" || type === "healing";
+}
+
+/**
+ * What a chat message's roll came to.
+ * @param {ChatMessage} message
+ * @returns {{natural: number, critical: boolean, fumble: boolean, attack: boolean}[]}  One per d20 check.
+ */
+export function rollOutcomes(message) {
+  if ( isDamageMessage(message) ) return [];
+  const attack = isAttackMessage(message);
+  const outcomes = [];
+  for ( const roll of message?.rolls ?? [] ) {
+    const natural = naturalD20(roll);
+    if ( natural === null ) continue;
+    outcomes.push({
+      natural, attack,
+      // The system knows about crits on a 19 or 18; elsewhere it's a natural 20 and a natural 1.
+      critical: typeof roll.isCritical === "boolean" ? roll.isCritical : natural === 20,
+      fumble: typeof roll.isFumble === "boolean" ? roll.isFumble : natural === 1
+    });
+  }
+  return outcomes;
+}
+
+/**
+ * Does this outcome set the trigger off?
+ * @param {boolean} [knowsAttacks]  Whether the game system marks its attack rolls. If not, "attack rolls only" is ignored.
+ */
+export function outcomeMatches(trigger, outcome, knowsAttacks = true) {
+  if ( trigger.rolls === "attack" && knowsAttacks && !outcome.attack ) return false;
+  if ( trigger.when === "critical" ) return outcome.critical;
+  if ( trigger.when === "fumble" ) return outcome.fumble;
+  return outcome.natural === trigger.value;
+}
+
+/**
+ * The triggers a message sets off. A character's own triggers replace the party's, which replace anyone's.
+ * @param {object[]} triggers
+ * @param {object} who
+ * @param {string} who.actorId
+ * @param {boolean} who.party          Is it a player's character?
+ * @param {boolean} [who.knowsAttacks]
+ * @param {object[]} outcomes          From rollOutcomes.
+ * @returns {{trigger: object, outcome: object}[]}
+ */
+export function matchTriggers(triggers, { actorId, party, knowsAttacks = true }, outcomes) {
+  const hits = [];
+  for ( const trigger of triggers ) {
+    if ( !trigger.enabled ) continue;
+    const outcome = outcomes.find(o => outcomeMatches(trigger, o, knowsAttacks));
+    if ( outcome ) hits.push({ trigger, outcome });
+  }
+  for ( const id of [actorId, party ? PARTY : null, ANYONE] ) {
+    const level = id ? hits.filter(h => h.trigger.actorId === id) : [];
+    if ( level.length ) return level;
+  }
+  return [];
+}

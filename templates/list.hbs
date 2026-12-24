@@ -1,0 +1,22 @@
+<div class="tr-list">
+  {{#if triggers.length}}
+  <ul>
+    {{#each triggers}}
+    <li data-id="{{id}}" class="{{#unless enabled}}off{{/unless}}">
+      <input type="checkbox" data-action="toggle" {{checked enabled}} aria-label="{{localize 'TRIGGERED.List.Enabled'}}" data-tooltip="TRIGGERED.List.Enabled">
+      {{#if img}}<img src="{{img}}" alt="">{{else}}<i class="tr-face fa-solid {{icon}}"></i>{{/if}}
+      <div class="tr-what"><strong>{{who}}</strong><span>{{what}}</span><span class="hint">{{does}}</span></div>
+      <div class="tr-buttons">
+        <button type="button" class="icon fa-solid fa-play" data-action="play" data-tooltip="TRIGGERED.List.Play" aria-label="{{localize 'TRIGGERED.List.Play'}}"></button>
+        <button type="button" class="icon fa-solid fa-pen" data-action="edit" data-tooltip="TRIGGERED.List.Edit" aria-label="{{localize 'TRIGGERED.List.Edit'}}"></button>
+        <button type="button" class="icon fa-solid fa-copy" data-action="copy" data-tooltip="TRIGGERED.List.Copy" aria-label="{{localize 'TRIGGERED.List.Copy'}}"></button>
+        <button type="button" class="icon fa-solid fa-trash" data-action="remove" data-tooltip="TRIGGERED.List.Remove" aria-label="{{localize 'TRIGGERED.List.Remove'}}"></button>
+      </div>
+    </li>
+    {{/each}}
+  </ul>
+  {{else}}
+  <p class="tr-empty">{{localize "TRIGGERED.List.Empty"}}</p>
+  {{/if}}
+  <button type="button" data-action="add"><i class="fa-solid fa-plus"></i> {{localize "TRIGGERED.List.Add"}}</button>
+</div>

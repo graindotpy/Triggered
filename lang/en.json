@@ -1,0 +1,45 @@
+{
+  "TRIGGERED": {
+    "Settings": {
+      "Triggers": { "Name": "Triggers", "Hint": "Choose which rolls set off an effect, and what each one does.", "Label": "Edit triggers" },
+      "Length": { "Name": "Cut-in length", "Hint": "How many seconds a character cut-in stays on screen. Clips play for their own length." },
+      "Show": {
+        "Name": "Show roll effects", "Hint": "How roll effects appear on your own screen. Foundry's photosensitive mode always uses the gentle version.",
+        "Full": "Full animation", "Gentle": "Gentle fade, no movement", "Off": "Off, with no sound either"
+      }
+    },
+    "Text": { "Critical": "Critical!", "Fumble": "Fumble!", "Natural": "Natural {value}" },
+    "Who": {
+      "Party": "Any player's character", "Anyone": "Anyone", "Gone": "A deleted character", "MacroGone": "A deleted macro",
+      "PartyGroup": "Players' characters", "OtherGroup": "Everyone else"
+    },
+    "When": { "Critical": "Critical hit", "Fumble": "Fumble", "Value": "A number on the d20", "ValueShort": "Natural {value}" },
+    "Rolls": { "Attack": "Attack rolls only", "Any": "Any d20 roll", "AttackShort": "attack rolls", "AnyShort": "any d20 roll" },
+    "Effect": {
+      "CutIns": "Character cut-ins", "Others": "Other",
+      "Slash": "Slash cut-in", "Cleave": "Cleave cut-in", "Topple": "Topple cut-in",
+      "Screen": "Clip across the screen", "Token": "Clip on the token", "None": "Sound or macro only"
+    },
+    "Size": { "Small": "Small", "Medium": "Medium", "Large": "Large", "Full": "Fill the screen", "Own": "The clip's own size" },
+    "List": {
+      "Title": "Roll triggers", "Empty": "No triggers yet. Add one to give a critical hit its moment.", "Add": "Add trigger",
+      "Enabled": "Turn this trigger on or off", "Play": "Try it, on your screen only", "Edit": "Edit", "Copy": "Duplicate", "Remove": "Delete trigger",
+      "RemoveAsk": "Delete the trigger for {who}: {what}?", "Sound": "a sound", "Nothing": "Does nothing yet"
+    },
+    "Editor": {
+      "Title": "Edit trigger", "When": "When this happens", "Do": "Do this", "Who": "Who rolls", "Roll": "They roll", "Value": "Number",
+      "ValueHint": "The number showing on the die, before bonuses. With advantage or disadvantage, the die that counts.",
+      "Rolls": "Which rolls", "Effect": "Effect", "Clip": "Clip", "ClipHint": "Needs the Sequencer module. You can also type a name from Sequencer's database.",
+      "Size": "Size", "Text": "Words", "Color": "Colour", "ColorHint": "Leave empty to use the player's own colour.",
+      "Image": "Art", "ImageHint": "Leave empty to use the character's portrait.",
+      "Focus": "Show the art from", "FocusHint": "0 shows the top of the picture, 100 the bottom. Slide it until the eyes are in the strip.",
+      "Sound": "Sound", "Volume": "Volume", "Macro": "Macro", "NoMacro": "None", "MacroHint": "Runs once: on the GM's computer, or on the roller's when no GM is on.",
+      "Try": "Try it", "Save": "Save trigger"
+    },
+    "Warn": {
+      "Macro": "A roll trigger's macro no longer exists.", "Sequencer": "Clips on a token need the Sequencer module.",
+      "Off": "Roll effects are turned off on your screen, in this module's settings.", "NoClip": "Choose a clip first.",
+      "NoToken": "Select a token to try this on.", "Clip": "That clip couldn't be played. Check that the file still exists."
+    }
+  }
+}

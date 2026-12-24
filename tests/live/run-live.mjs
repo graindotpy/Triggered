@@ -1,0 +1,402 @@
+/**
+ * Live test of [Grainserver] Triggered on a private Foundry instance managed by FoundryKeeper's fk-live tool
+ * (Adam-PC: ~/Documents/FoundryKeeper/live-test for v13, live-test-v14 for v14). Needs no LegendKeeper access.
+ *
+ *   node tests/live/run-live.mjs [instance=tr1]
+ *
+ * Creates the instance on first use (a copy of the test world, with the FoundryKeeper module removed so nothing
+ * talks to LegendKeeper), links this checkout in as the chat-trigger module, holds the instance's test
+ * lock, runs the checks in a headless Chrome as GM user claude2 plus a temporary player, then stops the server again.
+ *
+ * Env: FK_LIVE_HOME (default live-test-v14), FOUNDRY_USER (default claude2), HEADED=1,
+ *      KEEP_UP=1 (leave the server running), SHOTS (screenshot folder, default <FK_LIVE_HOME>/triggered-shots).
+ */
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync, lstatSync } from "node:fs";
+import { homedir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const MODULE_DIR = resolve(HERE, "../..");
+const HOME = resolve(process.env.FK_LIVE_HOME ?? join(homedir(), "Documents/FoundryKeeper/live-test-v14"));
+const FK = join(HOME, "repo/tools/live/fk-live.mjs");
+const NAME = process.argv[2] ?? "tr1";
+const INST = join(HOME, "instances", NAME);
+const SHOTS = resolve(process.env.SHOTS ?? join(HOME, "triggered-shots"));
+const USER = process.env.FOUNDRY_USER ?? "claude2";
+const PLAYER = "TR Player";
+const MOD = "chat-trigger";
+const win = process.platform === "win32";
+
+const fk = (...args) => {
+  const r = spawnSync(process.execPath, [FK, ...args], { stdio: "inherit", env: { ...process.env, FK_LIVE_HOME: HOME } });
+  if (r.status !== 0) throw new Error(`fk-live ${args.join(" ")} failed (${r.status})`);
+};
+function link(target, at) {
+  try { if (lstatSync(at)) rmSync(at, { recursive: false, force: true }); } catch {}
+  symlinkSync(resolve(target), at, win ? "junction" : "dir");
+}
+
+// 1. Instance: create once, swap FoundryKeeper out for this module.
+if ( !existsSync(join(INST, "instance.json")) ) fk("init", NAME);
+const fkLink = join(INST, "Data/modules/foundrykeeper");
+try { if (lstatSync(fkLink)) rmSync(fkLink, { recursive: false, force: true }); } catch {}
+link(MODULE_DIR, join(INST, "Data/modules", MOD));
+// Clips on a token need Sequencer. Tested only when an unzipped copy sits beside this checkout or in the home folder.
+const SEQ = [join(HOME, "sequencer"), join(HOME, "modules/sequencer")].find(d => existsSync(join(d, "module.json")));
+if ( SEQ ) link(SEQ, join(INST, "Data/modules/sequencer"));
+const HAS_SEQ = existsSync(join(INST, "Data/modules/sequencer/module.json"));
+const meta = JSON.parse(readFileSync(join(INST, "instance.json"), "utf8"));
+const URL_ = `http://127.0.0.1:${meta.port}`;
+
+// 2. Lock (same format as fk-live, so `fk-live down` and the idle timer respect it).
+const lockFile = join(INST, "test.lock");
+const lockText = () => `triggered live test pid ${process.pid} ${new Date().toISOString()}\n`;
+try { writeFileSync(lockFile, lockText(), { flag: "wx" }); }
+catch (e) {
+  if (e.code !== "EEXIST") throw e;
+  const pid = Number(/pid (\d+)/.exec(readFileSync(lockFile, "utf8"))?.[1]);
+  let alive = false; try { process.kill(pid, 0); alive = true; } catch {}
+  if (alive) { console.error(`instance ${NAME} is in use: ${readFileSync(lockFile, "utf8")}`); process.exit(1); }
+  writeFileSync(lockFile, lockText());
+}
+let cleaned = false;
+const cleanUp = () => {
+  if ( cleaned ) return; cleaned = true;
+  rmSync(lockFile, { force: true });
+  if ( process.env.KEEP_UP ) { console.log(`KEEP_UP set: server left running (stop with fk-live stop ${NAME})`); return; }
+  try { fk("stop", NAME); } catch (e) { console.error(e.message); }
+};
+process.on("exit", cleanUp);
+process.on("SIGINT", () => process.exit(130));
+
+// 3. Run.
+const results = [];
+const check = (name, ok, detail = "") => {
+  results.push({ name, ok });
+  console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? `  ${detail}` : ""}`);
+};
+
+/** Counts every effect that appears, and every run of the test macro, on this client. */
+const recorder = () => {
+  window.trSeen = []; window.trMacro = 0;
+  new MutationObserver(list => {
+    for ( const m of list ) for ( const n of m.addedNodes ) if ( n.classList?.contains("triggered-stage") ) {
+      window.trSeen.push({ cls: n.className, text: n.querySelector(".tr-text")?.textContent, name: n.querySelector(".tr-name")?.textContent,
+        art: n.querySelector(".tr-art > *")?.getAttribute("src"), clip: n.querySelector(".tr-clip")?.getAttribute("src"),
+        color: n.style.getPropertyValue("--tr-color") });
+    }
+  }).observe(document, { childList: true, subtree: true });
+};
+
+let browser;
+try {
+  fk("start", NAME);
+  mkdirSync(SHOTS, { recursive: true });
+  const { chromium } = await import(pathToFileURL(join(HOME, "node_modules/playwright-core/index.mjs")).href);
+  browser = await chromium.launch({ channel: "chrome", headless: !process.env.HEADED, args: ["--enable-gpu", "--ignore-gpu-blocklist"] });
+  const errors = [], others = new Set();
+  let phase = "login";
+  const open = async user => {
+    const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 } });
+    await ctx.addInitScript(recorder);
+    const page = await ctx.newPage();
+    page.on("pageerror", e => /chat-trigger|triggered/i.test(e.stack ?? "") ? errors.push(`[${phase}] ${e.stack}`) : others.add(String(e)));
+    page.on("console", m => { if ( ["error", "warning"].includes(m.type()) && /chat-trigger|triggered/i.test(`${m.text()} ${m.location().url}`) ) errors.push(`[${phase}] ${m.text()}`); });
+    await login(page, user);
+    return page;
+  };
+  const login = async (page, user) => {
+    await page.goto(`${URL_}/join`);
+    await page.selectOption('select[name="userid"], select[name="userId"]', { label: user });
+    await page.click('button[name="join"]');
+    await page.waitForFunction(() => window.game?.ready === true && !canvas.loading, null, { timeout: 120000 });
+  };
+
+  const page = await open(USER);
+  const turnedOn = await page.evaluate(async ({ MOD, HAS_SEQ }) => {
+    const conf = foundry.utils.deepClone(game.settings.get("core", "moduleConfiguration"));
+    if ( conf[MOD] && !!conf.sequencer === HAS_SEQ && !conf.foundrykeeper ) return false;
+    await game.settings.set("core", "moduleConfiguration", { ...conf, [MOD]: true, sequencer: HAS_SEQ, foundrykeeper: false });
+    return true;
+  }, { MOD, HAS_SEQ });
+  if ( turnedOn ) { await page.waitForTimeout(1000); await login(page, USER); }
+  const info = await page.evaluate(MOD => {
+    const gl = document.createElement("canvas").getContext("webgl2");
+    const ext = gl?.getExtension("WEBGL_debug_renderer_info");
+    const m = game.modules.get(MOD);
+    return { foundry: game.version, dnd5e: game.system.version, active: m?.active, title: m?.title, api: !!m?.api?.play,
+      renderer: ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : "unknown", modules: game.modules.filter(m => m.active).map(m => m.id) };
+  }, MOD);
+  console.log("versions", JSON.stringify(info));
+  check("module active with API", info.active && info.api);
+  check("title has the [Grainserver] prefix", info.title === "[Grainserver] Triggered", info.title);
+
+  const cleanFixtures = () => page.evaluate(async ({ MOD, PLAYER }) => {
+    await game.settings.set(MOD, "triggers", []);
+    await game.settings.set(MOD, "length", 1);
+    await ChatMessage.deleteDocuments(game.messages.map(m => m.id));
+    for ( const c of [game.scenes, game.actors, game.macros] ) for ( const d of c.filter(d => d.name.startsWith("TR ")) ) await d.delete();
+    for ( const u of game.users.filter(u => u.name === PLAYER) ) await u.delete();
+  }, { MOD, PLAYER });
+  await cleanFixtures();
+
+  phase = "fixtures";
+  const CLIP = `modules/${MOD}/tests/live/clip.webm`;
+  const ids = await page.evaluate(async PLAYER => {
+    const user = await User.create({ name: PLAYER, role: CONST.USER_ROLES.PLAYER, color: "#2f7d8c" });
+    const make = (name, type, extra) => Actor.create({ name, type, ...extra, items: [{ name: "Longsword", type: "weapon",
+      system: { activities: { dnd5eactivity000: { _id: "dnd5eactivity000", type: "attack" } }, type: { value: "martialM" }, damage: { base: { number: 1, denomination: 8, types: ["slashing"] } } } }] });
+    const hero = await make("TR Lyra", "character", { img: "systems/dnd5e/tokens/heroes/PaladinSword.webp", ownership: { [user.id]: 3 } });
+    const ally = await make("TR Borin", "character", { img: "systems/dnd5e/tokens/heroes/ClericDragonborn.webp", ownership: { [user.id]: 3 } });
+    const goblin = await make("TR Goblin", "npc", { img: "systems/dnd5e/tokens/humanoid/Goblin.webp" });
+    await user.update({ character: hero.id });
+    const macro = await Macro.create({ name: "TR Macro", type: "script", ownership: { default: 0 },
+      command: "window.trMacro += 1; window.trScope = [actor?.name, token?.name ?? token?.document?.name, natural(roll)]; function natural(r) { return r.dice[0].total; }" });
+    const scene = await Scene.create({ name: "TR Scene", width: 2000, height: 1400, padding: 0, tokenVision: false, ownership: { default: 2 } });
+    await scene.createEmbeddedDocuments("Token", [await hero.getTokenDocument({ x: 900, y: 600 }), await goblin.getTokenDocument({ x: 1200, y: 600 })]);
+    await scene.activate();
+    return { hero: hero.id, ally: ally.id, goblin: goblin.id, macro: macro.id, user: user.id };
+  }, PLAYER);
+  await page.waitForFunction(() => canvas.scene?.name === "TR Scene" && canvas.ready, null, { timeout: 60000 });
+  const player = await open(PLAYER);
+  const both = [page, player];
+
+  const setTriggers = async list => {
+    await page.evaluate(({ MOD, list }) => game.settings.set(MOD, "triggers", list), { MOD, list });
+    await player.waitForFunction(({ MOD, n }) => game.modules.get(MOD).api.triggers().length === n, { MOD, n: list.length });
+    await page.waitForTimeout(200);
+  };
+  const reset = () => Promise.all(both.map(p => p.evaluate(async MOD => {
+    game.modules.get(MOD).api.clear();
+    while ( document.querySelector(".triggered-stage") ) await new Promise(r => setTimeout(r, 30));
+    window.trSeen = []; window.trMacro = 0;
+  }, MOD)));
+  /** Roll on one client with the d20 fixed, and give what appeared on each. */
+  const rollOn = async (p, n, { actor = ids.hero, kind = "attack", advantage = false, wait = 1200 } = {}) => {
+    await reset();
+    await p.evaluate(async ({ n, actor, kind, advantage }) => {
+      const real = CONFIG.Dice.randomUniform;
+      // The first d20 shows 2 and the second n, for advantage; else every d20 shows n.
+      const faces = advantage ? [2, n] : [n];
+      let i = 0;
+      CONFIG.Dice.randomUniform = () => 1 - ((faces[Math.min(i++, faces.length - 1)] - 0.5) / 20);
+      try {
+        const a = game.actors.get(actor);
+        const quiet = { configure: false };
+        if ( kind === "attack" ) await a.items.getName("Longsword").system.activities.getByType("attack")[0].rollAttack({ advantage }, quiet);
+        else if ( kind === "damage" ) await a.items.getName("Longsword").system.activities.getByType("attack")[0].rollDamage({ isCritical: true }, quiet);
+        else await a.rollSavingThrow({ ability: "dex", advantage }, quiet);
+      } finally { CONFIG.Dice.randomUniform = real; }
+    }, { n, actor, kind, advantage });
+    await page.waitForTimeout(wait);
+    return Promise.all(both.map(x => x.evaluate(() => ({ seen: window.trSeen, macro: window.trMacro }))));
+  };
+  const count = r => r.map(x => x.seen.length).join();
+  const say = r => JSON.stringify(r);
+
+  phase = "version 1 triggers";
+  await setTriggers([{ actorId: ids.hero, triggerValue: 20, filePath: CLIP, macroId: ids.macro }]);
+  let r = await rollOn(player, 20);
+  check("a version 1 trigger plays its clip once for the GM and once for the player", count(r) === "1,1", say(r));
+  check("the clip crosses the screen, medium size", r[1].seen[0]?.clip === CLIP && /tr-screen/.test(r[1].seen[0]?.cls) && /tr-size-medium/.test(r[1].seen[0]?.cls));
+  check("its macro runs once, on the GM's client only", r[0].macro === 1 && r[1].macro === 0, say(r.map(x => x.macro)));
+  const scope = await page.evaluate(() => window.trScope);
+  check("the macro gets the actor, token and roll", scope?.[0] === "TR Lyra" && scope[1] === "TR Lyra" && scope[2] === 20, say(scope));
+  check("the screen is clear again when the clip ends", await page.waitForFunction(() => !document.querySelector(".triggered-stage"), null, { timeout: 5000 }).then(() => true, () => false));
+
+  phase = "rolls";
+  const T = x => ({ enabled: true, actorId: "party", when: "critical", rolls: "attack", effect: "slash", size: "medium", volume: 0.5, focus: 25, ...x });
+  await setTriggers([T({ id: "c" }), T({ id: "f", when: "fumble", effect: "topple" }), T({ id: "seven", when: "value", value: 7, rolls: "any", effect: "cleave", text: "Lucky" })]);
+  r = await rollOn(player, 20);
+  check("a critical hit shows the Slash cut-in once each", count(r) === "1,1" && r.every(x => /tr-slash/.test(x.seen[0].cls) && x.seen[0].text === "Critical!"), say(r));
+  check("with the character's name, portrait and player colour", r[0].seen[0]?.name === "TR Lyra" && /PaladinSword/.test(r[0].seen[0]?.art) && r[0].seen[0]?.color === "#2f7d8c", say(r[0].seen));
+  r = await rollOn(player, 1);
+  check("a fumble shows Topple", count(r) === "1,1" && /tr-topple/.test(r[0].seen[0].cls) && r[0].seen[0].text === "Fumble!", say(r));
+  r = await rollOn(player, 12);
+  check("an ordinary attack shows nothing", count(r) === "0,0", say(r));
+  r = await rollOn(player, 20, { advantage: true });
+  check("with advantage, the die that counts decides", count(r) === "1,1", say(r));
+  r = await rollOn(player, 20, { kind: "save" });
+  check("a natural 20 save doesn't set off an attack trigger", count(r) === "0,0", say(r));
+  r = await rollOn(player, 7, { kind: "save" });
+  check("an any-roll trigger reacts to a save, with its own words", count(r) === "1,1" && r[0].seen[0].text === "Lucky", say(r));
+  r = await rollOn(player, 20, { kind: "damage" });
+  check("critical damage doesn't play the effect a second time", count(r) === "0,0", say(r));
+  r = await rollOn(page, 20, { actor: ids.goblin });
+  check("a monster's crit doesn't set off the party's trigger", count(r) === "0,0", say(r));
+  r = await rollOn(player, 20, { actor: ids.ally });
+  check("a character with no token on the scene still gets a cut-in", count(r) === "1,1" && r[0].seen[0].name === "TR Borin", say(r));
+
+  phase = "own trigger first";
+  await setTriggers([T({ id: "p" }), T({ id: "own", actorId: ids.hero, effect: "cleave", color: "#aa2244" }), T({ id: "off", actorId: ids.hero, enabled: false })]);
+  r = await rollOn(player, 20, { wait: 1800 });
+  check("a character's own trigger replaces the party's; one turned off stays quiet", count(r) === "1,1" && /tr-cleave/.test(r[0].seen[0].cls) && r[0].seen[0].color === "#aa2244", say(r));
+
+  phase = "private rolls";
+  await reset();
+  await player.evaluate(async hero => {
+    const d20 = Roll.fromData({ class: "Roll", formula: "1d20", terms: [{ class: "Die", number: 1, faces: 20, modifiers: [], results: [{ result: 20, active: true }], evaluated: true }], total: 20, evaluated: true });
+    const gms = game.users.filter(u => u.isGM).map(u => u.id);
+    await ChatMessage.create({ rolls: [d20], whisper: gms, blind: true, speaker: ChatMessage.getSpeaker({ actor: game.actors.get(hero) }), flags: { dnd5e: { roll: { type: "attack" } } } });
+  }, ids.hero);
+  await page.waitForTimeout(1200);
+  r = await Promise.all(both.map(x => x.evaluate(() => ({ seen: window.trSeen }))));
+  check("a blind roll's effect is shown to the GM but not to the player who rolled", count(r) === "1,0", say(r));
+
+  phase = "3D dice";
+  await Promise.all(both.map(p => p.evaluate(() => {
+    game.dice3d = { fake: true };
+    window.trDice = Hooks.on("createChatMessage", m => { m._dice3danimating = true; window.trDiceId = m.id; });
+  })));
+  r = await rollOn(player, 20);
+  check("nothing plays while 3D dice are rolling", count(r) === "0,0", say(r));
+  await Promise.all(both.map(p => p.evaluate(() => { Hooks.callAll("diceSoNiceRollComplete", "someone-else"); })));
+  await page.waitForTimeout(200);
+  const early = await page.evaluate(() => window.trSeen.length);
+  await Promise.all(both.map(p => p.evaluate(() => { Hooks.callAll("diceSoNiceRollComplete", window.trDiceId); })));
+  await page.waitForTimeout(500);
+  r = await Promise.all(both.map(x => x.evaluate(() => ({ seen: window.trSeen }))));
+  check("it plays when that roll's dice land", early === 0 && count(r) === "1,1", say(r));
+  await Promise.all(both.map(p => p.evaluate(() => { delete game.dice3d; Hooks.off("createChatMessage", window.trDice); })));
+
+  phase = "a crowd of rolls";
+  await reset();
+  const crowd = await page.evaluate(async MOD => {
+    const api = game.modules.get(MOD).api;
+    const shown = await Promise.all(Array.from({ length: 8 }, () => api.play({ effect: "slash" })));
+    return { shown: shown.filter(Boolean).length, seen: window.trSeen.length };
+  }, MOD);
+  check("eight at once: three play, one after another, and the rest are dropped", crowd.shown === 3 && crowd.seen === 3, say(crowd));
+
+  phase = "a missing clip";
+  await reset();
+  const missing = await page.evaluate(async MOD => {
+    const start = performance.now();
+    const ok = await game.modules.get(MOD).api.play({ effect: "screen", clip: "nowhere/none.webm" });
+    const after = await game.modules.get(MOD).api.play({ effect: "slash" });
+    return { ok, after, ms: Math.round(performance.now() - start) };
+  }, MOD);
+  // The browser's own 404 and the module's warning about it are expected here.
+  for ( let i = errors.length - 1; i >= 0; i-- ) if ( /nowhere|404/.test(errors[i]) ) errors.splice(i, 1);
+  check("a missing clip is skipped and doesn't block the next effect", missing.ok === false && missing.after === true, say(missing));
+
+  phase = "each person's setting";
+  await setTriggers([T({ id: "c" })]);
+  await player.evaluate(MOD => game.settings.set(MOD, "show", "off"), MOD);
+  r = await rollOn(player, 20);
+  check("a player can turn effects off for themselves only", count(r) === "1,0", say(r));
+  await player.evaluate(MOD => game.settings.set(MOD, "show", "gentle"), MOD);
+  r = await rollOn(player, 20);
+  check("or have a gentle fade", count(r) === "1,1" && /tr-gentle/.test(r[1].seen[0].cls) && !/tr-gentle/.test(r[0].seen[0].cls), say(r));
+  await player.evaluate(MOD => game.settings.set(MOD, "show", "full"), MOD);
+  await page.evaluate(() => game.settings.set("core", "photosensitiveMode", true));
+  r = await rollOn(player, 20);
+  check("photosensitive mode always uses the gentle fade", /tr-gentle/.test(r[0].seen[0]?.cls), say(r));
+  await page.evaluate(() => game.settings.set("core", "photosensitiveMode", false));
+
+  phase = "windows";
+  await setTriggers([{ actorId: ids.hero, triggerValue: 20, filePath: CLIP, macroId: ids.macro }, T({ id: "f", when: "fumble", effect: "topple" })]);
+  await page.evaluate(MOD => new (game.settings.menus.get(`${MOD}.configureTriggers`).type)().render({ force: true }), MOD);
+  await page.waitForSelector("#triggered-list li");
+  const rows = await page.$$eval("#triggered-list li", l => l.map(x => x.querySelector(".tr-what").innerText.replace(/\n+/g, " | ")));
+  check("the list describes each trigger in words", rows.length === 2 && rows[0].startsWith("TR Lyra | Natural 20 (any d20 roll)") && rows[1].startsWith("Any player's character | Fumble"), say(rows));
+  await page.screenshot({ path: join(SHOTS, "1-list.png") });
+  await page.click('#triggered-list li:first-child [data-action="edit"]');
+  await page.waitForSelector(".triggered-editor select[name=effect]");
+  await page.waitForTimeout(300);
+  const shownFields = () => page.$$eval(".triggered-editor .form-group", l => l.filter(e => e.offsetParent).map(e => e.querySelector("label").textContent.trim()));
+  const clipFields = await shownFields();
+  await page.screenshot({ path: join(SHOTS, "2-editor-clip.png") });
+  check("the editor shows a clip's fields for a clip", clipFields.includes("Clip") && clipFields.includes("Number") && !clipFields.includes("Colour"), say(clipFields));
+  await page.selectOption(".triggered-editor select[name=effect]", "cleave");
+  await page.selectOption(".triggered-editor select[name=when]", "critical");
+  await page.waitForTimeout(300);
+  const cutFields = await shownFields();
+  check("and a cut-in's fields for a cut-in", cutFields.includes("Colour") && cutFields.includes("Words") && !cutFields.includes("Clip") && !cutFields.includes("Number"), say(cutFields));
+  await page.fill(".triggered-editor input[name=text]", "Smite!");
+  await page.screenshot({ path: join(SHOTS, "3-editor-cut-in.png") });
+  const saveButton = await page.$eval('.triggered-editor button[type="submit"]', e => {
+    const r = e.getBoundingClientRect(), at = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+    return { bottom: r.bottom, screen: innerHeight, onTop: e.contains(at) };
+  });
+  check("the editor's buttons are in view without scrolling", saveButton.onTop && saveButton.bottom <= saveButton.screen, say(saveButton));
+  await reset();
+  await page.click('.triggered-editor [data-action="try"]');
+  await page.waitForTimeout(500);
+  r = await Promise.all(both.map(x => x.evaluate(() => ({ seen: window.trSeen }))));
+  check("Try it plays unsaved changes on the GM's screen only", count(r) === "1,0" && r[0].seen[0].text === "Smite!", say(r));
+  await page.click('.triggered-editor button[type="submit"]');
+  await page.waitForFunction(() => !document.querySelector(".triggered-editor"));
+  await page.waitForTimeout(400);
+  let saved = await page.evaluate(MOD => game.settings.get(MOD, "triggers"), MOD);
+  check("saving keeps the change and the other trigger", saved.length === 2 && saved[0].effect === "cleave" && saved[0].text === "Smite!" && saved[0].when === "critical" && saved[0].color === "" && saved[1].id === "f", say(saved));
+  await page.click('#triggered-list li:first-child input[type="checkbox"]');
+  await page.waitForTimeout(400);
+  saved = await page.evaluate(MOD => game.settings.get(MOD, "triggers"), MOD);
+  const box = await page.$eval('#triggered-list li:first-child input[type="checkbox"]', e => e.checked);
+  check("the switch turns a trigger off", saved[0].enabled === false && box === false, say({ enabled: saved[0].enabled, box }));
+  await page.click('#triggered-list li:first-child [data-action="copy"]');
+  await page.waitForFunction(() => document.querySelectorAll("#triggered-list li").length === 3);
+  for ( let n = 3; n > 0; n-- ) {
+    await page.click('#triggered-list li:first-child [data-action="remove"]');
+    await page.click('dialog button[data-action="yes"]');
+    await page.waitForFunction(n => document.querySelectorAll("#triggered-list li").length === n, n - 1);
+  }
+  saved = await page.evaluate(MOD => game.settings.get(MOD, "triggers"), MOD);
+  check("triggers can be duplicated and every one deleted", saved.length === 0, say(saved));
+  await page.click('#triggered-list [data-action="add"]');
+  await page.waitForSelector(".triggered-editor select[name=effect]");
+  await page.click('.triggered-editor button[type="submit"]');
+  await page.waitForSelector("#triggered-list li");
+  saved = await page.evaluate(MOD => game.settings.get(MOD, "triggers"), MOD);
+  check("a new trigger starts as any player's critical hit with Slash", saved.length === 1 && saved[0].actorId === "party" && saved[0].when === "critical" && saved[0].effect === "slash", say(saved));
+  await page.evaluate(() => { for ( const a of foundry.applications.instances.values() ) if ( /^triggered/.test(a.id) ) a.close(); });
+
+  if ( HAS_SEQ ) {
+    phase = "on the token";
+    await setTriggers([T({ id: "tok", effect: "token", size: "medium", clip: CLIP })]);
+    await Promise.all(both.map(p => p.evaluate(() => { window.trSeq = 0; Hooks.on("createSequencerEffect", () => window.trSeq++); })));
+    await rollOn(player, 20, { wait: 1500 });
+    const seq = await Promise.all(both.map(p => p.evaluate(() => window.trSeq)));
+    check("a clip on the token plays once on each screen", seq.join() === "1,1", seq.join());
+  } else console.log("SKIP  a clip on the token (no Sequencer here)");
+
+  phase = "pictures";
+  await page.evaluate(() => ui.notifications.clear());
+  await page.mouse.move(700, 850);
+  await page.waitForFunction(() => !document.querySelector("#triggered-list, .triggered-editor"));
+  await page.waitForTimeout(500);
+  for ( const [name, effect, at, extra] of [["4-slash", "slash", 0.5, {}], ["5-cleave", "cleave", 0.62, { text: "Natural 20" }], ["6-topple", "topple", 0.64, { when: "fumble" }],
+    ["7-small", "slash", 0.5, { size: "small" }], ["8-large", "slash", 0.5, { size: "large" }], ["9-long-words", "slash", 0.5, { text: "Vengeance of the Dawn" }]] ) {
+    await reset();
+    await page.evaluate(async ({ MOD, effect, at, extra, hero }) => {
+      game.modules.get(MOD).api.play({ effect, ...extra }, { actor: game.actors.get(hero) });
+      while ( !document.querySelector(".triggered-stage") ) await new Promise(r => setTimeout(r, 5));
+      for ( const a of document.querySelector(".triggered-stage").getAnimations({ subtree: true }) ) { a.pause(); a.currentTime = 1000 * at; }
+    }, { MOD, effect, at, extra, hero: ids.hero });
+    await page.screenshot({ path: join(SHOTS, `${name}.png`) });
+  }
+  const over = await page.evaluate(() => {
+    const e = document.querySelector(".triggered-stage"); if ( !e ) return null;
+    const words = e.querySelector(".tr-text").getBoundingClientRect(), art = e.querySelector(".tr-art").getBoundingClientRect();
+    return { left: words.left, right: words.right, art: art.left, font: document.fonts.check('20px "Modesto Condensed"') };
+  });
+  check("long words fit between the screen's edge and the art", over && over.left > 0 && over.right < over.art + 100, say(over));
+  await reset();
+
+  phase = "clean up";
+  await player.context().close();
+  await cleanFixtures();
+  check("no errors or warnings from the module", !errors.length, errors.join("\n"));
+  if ( others.size ) console.log("other page errors (not from this module):", [...others].join(" | "));
+  await page.evaluate(() => game.logOut?.());
+} catch (e) {
+  check("run finished", false, e.stack);
+} finally {
+  await browser?.close().catch(() => {});
+}
+const passed = results.filter(r => r.ok).length;
+console.log(`\n${passed}/${results.length} checks passed`);
+process.exitCode = passed === results.length ? 0 : 1;

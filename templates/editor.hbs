@@ -1,0 +1,95 @@
+<div class="standard-form">
+  <fieldset>
+    <legend>{{localize "TRIGGERED.Editor.When"}}</legend>
+    <div class="form-group">
+      <label for="{{@root.trigger.id}}-actorId">{{localize "TRIGGERED.Editor.Who"}}</label>
+      <div class="form-fields">
+        <select name="actorId" id="{{@root.trigger.id}}-actorId">
+          {{#unless known}}<option value="{{trigger.actorId}}" selected>{{localize "TRIGGERED.Who.Gone"}}</option>{{/unless}}
+          <option value="party" {{#if (eq trigger.actorId "party")}}selected{{/if}}>{{localize "TRIGGERED.Who.Party"}}</option>
+          <option value="anyone" {{#if (eq trigger.actorId "anyone")}}selected{{/if}}>{{localize "TRIGGERED.Who.Anyone"}}</option>
+          <optgroup label="{{localize 'TRIGGERED.Who.PartyGroup'}}">
+            {{#each party}}<option value="{{id}}" {{#if (eq id @root.trigger.actorId)}}selected{{/if}}>{{name}}</option>{{/each}}
+          </optgroup>
+          <optgroup label="{{localize 'TRIGGERED.Who.OtherGroup'}}">
+            {{#each others}}<option value="{{id}}" {{#if (eq id @root.trigger.actorId)}}selected{{/if}}>{{name}}</option>{{/each}}
+          </optgroup>
+        </select>
+      </div>
+    </div>
+    <div class="form-group">
+      <label for="{{trigger.id}}-when">{{localize "TRIGGERED.Editor.Roll"}}</label>
+      <div class="form-fields"><select name="when" id="{{trigger.id}}-when">{{selectOptions when selected=trigger.when}}</select></div>
+    </div>
+    <div class="form-group" data-value>
+      <label for="{{trigger.id}}-value">{{localize "TRIGGERED.Editor.Value"}}</label>
+      <div class="form-fields"><input type="number" name="value" id="{{trigger.id}}-value" value="{{trigger.value}}" min="1" max="20" step="1"></div>
+      <p class="hint">{{localize "TRIGGERED.Editor.ValueHint"}}</p>
+    </div>
+    {{#if dnd5e}}
+    <div class="form-group">
+      <label for="{{trigger.id}}-rolls">{{localize "TRIGGERED.Editor.Rolls"}}</label>
+      <div class="form-fields"><select name="rolls" id="{{trigger.id}}-rolls">{{selectOptions rolls selected=trigger.rolls}}</select></div>
+    </div>
+    {{/if}}
+  </fieldset>
+  <fieldset>
+    <legend>{{localize "TRIGGERED.Editor.Do"}}</legend>
+    <div class="form-group">
+      <label for="{{trigger.id}}-effect">{{localize "TRIGGERED.Editor.Effect"}}</label>
+      <div class="form-fields">
+        <select name="effect" id="{{trigger.id}}-effect">
+          <optgroup label="{{localize 'TRIGGERED.Effect.CutIns'}}">{{selectOptions cutIns selected=trigger.effect}}</optgroup>
+          <optgroup label="{{localize 'TRIGGERED.Effect.Others'}}">{{selectOptions otherEffects selected=trigger.effect}}</optgroup>
+        </select>
+      </div>
+    </div>
+    <div class="form-group" data-for="screen token">
+      <label>{{localize "TRIGGERED.Editor.Clip"}}</label>
+      <div class="form-fields"><file-picker name="clip" type="imagevideo" value="{{trigger.clip}}"></file-picker></div>
+      <p class="hint" data-for="token">{{localize "TRIGGERED.Editor.ClipHint"}}</p>
+    </div>
+    <div class="form-group" data-for="cutin screen token">
+      <label for="{{trigger.id}}-size">{{localize "TRIGGERED.Editor.Size"}}</label>
+      <div class="form-fields"><select name="size" id="{{trigger.id}}-size"></select></div>
+    </div>
+    <div class="form-group" data-for="cutin">
+      <label for="{{trigger.id}}-text">{{localize "TRIGGERED.Editor.Text"}}</label>
+      <div class="form-fields"><input type="text" name="text" id="{{trigger.id}}-text" value="{{trigger.text}}" maxlength="40"></div>
+    </div>
+    <div class="form-group" data-for="cutin">
+      <label>{{localize "TRIGGERED.Editor.Color"}}</label>
+      <div class="form-fields"><color-picker name="color" value="{{trigger.color}}"></color-picker></div>
+      <p class="hint">{{localize "TRIGGERED.Editor.ColorHint"}}</p>
+    </div>
+    <div class="form-group" data-for="cutin">
+      <label>{{localize "TRIGGERED.Editor.Image"}}</label>
+      <div class="form-fields"><file-picker name="image" type="imagevideo" value="{{trigger.image}}"></file-picker></div>
+      <p class="hint">{{localize "TRIGGERED.Editor.ImageHint"}}</p>
+    </div>
+    <div class="form-group" data-for="cutin">
+      <label>{{localize "TRIGGERED.Editor.Focus"}}</label>
+      <div class="form-fields"><range-picker name="focus" value="{{trigger.focus}}" min="0" max="100" step="1"></range-picker></div>
+      <p class="hint">{{localize "TRIGGERED.Editor.FocusHint"}}</p>
+    </div>
+    <div class="form-group">
+      <label>{{localize "TRIGGERED.Editor.Sound"}}</label>
+      <div class="form-fields"><file-picker name="sound" type="audio" value="{{trigger.sound}}"></file-picker></div>
+    </div>
+    <div class="form-group">
+      <label>{{localize "TRIGGERED.Editor.Volume"}}</label>
+      <div class="form-fields"><range-picker name="volume" value="{{trigger.volume}}" min="0" max="1" step="0.05"></range-picker></div>
+    </div>
+    <div class="form-group">
+      <label for="{{trigger.id}}-macroId">{{localize "TRIGGERED.Editor.Macro"}}</label>
+      <div class="form-fields">
+        <select name="macroId" id="{{trigger.id}}-macroId">
+          <option value="">{{localize "TRIGGERED.Editor.NoMacro"}}</option>
+          {{#unless macroKnown}}<option value="{{trigger.macroId}}" selected>{{localize "TRIGGERED.Who.MacroGone"}}</option>{{/unless}}
+          {{#each macros}}<option value="{{id}}" {{#if (eq id @root.trigger.macroId)}}selected{{/if}}>{{name}}</option>{{/each}}
+        </select>
+      </div>
+      <p class="hint">{{localize "TRIGGERED.Editor.MacroHint"}}</p>
+    </div>
+  </fieldset>
+</div>
