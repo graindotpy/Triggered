@@ -1,29 +1,24 @@
 {
   "id": "chat-trigger",
-  "title": "Triggered",
-  "description": "Play animations or macros when configured d20 roll values occur in chat.",
-  "version": "1.5.7",
-  "authors": [
-    { "name": "Grain" }
-  ],
-  "compatibility": {
-    "minimum": "12",
-    "verified": "13"
+  "title": "[Grainserver] Triggered",
+  "description": "Flashes a character's cut-in, a video, a sound or a macro across the table when they roll a critical hit, a fumble or any d20 number you choose.",
+  "version": "2.0.0",
+  "authors": [{ "name": "graindotpy" }],
+  "compatibility": { "minimum": "13", "verified": "14.371", "maximum": "14" },
+  "relationships": {
+    "recommends": [
+      {
+        "id": "sequencer",
+        "type": "module",
+        "reason": "Only needed to play clips on a token, or clips picked from Sequencer's database."
+      }
+    ]
   },
+  "esmodules": ["scripts/main.mjs"],
+  "styles": ["styles/triggered.css"],
+  "languages": [{ "lang": "en", "name": "English", "path": "lang/en.json" }],
   "url": "https://github.com/graindotpy/Triggered",
-  "download": "https://github.com/graindotpy/Triggered/archive/refs/heads/main.zip",
-  "manifest": "https://raw.githubusercontent.com/graindotpy/Triggered/main/module.json",
-  "scripts": [
-    "scripts/chat-trigger.js",
-    "scripts/chat-trigger-config.js"
-  ],
-  "dependencies": [
-    {
-      "id": "sequencer",
-      "type": "module",
-      "manifest": "https://github.com/Haxxer/FoundryVTT-Sequencer/releases/latest/download/module.json",
-      "optional": false
-    }
-  ],
+  "manifest": "https://github.com/graindotpy/Triggered/releases/latest/download/module.json",
+  "download": "https://github.com/graindotpy/Triggered/releases/latest/download/chat-trigger.zip",
   "license": "MIT"
 }

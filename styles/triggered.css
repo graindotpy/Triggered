@@ -1,0 +1,231 @@
+/* The effects: slim strips across the middle of the screen, over everything and never in the way of the mouse. */
+
+.triggered-stage {
+  --tr-color: #b8862b;
+  --tr-ink: #1c1522;
+  --tr-pale: #fbf4e4;
+  --tr-h: 24vh;
+  --tr-length: 1.8s;
+  /* The edges of a blade stroke: pointed where it starts, torn where it ends. */
+  --tr-stroke: polygon(0 58%, 7% 22%, 19% 9%, 46% 4%, 71% 0, 90% 3%, 97% 0, 94.5% 17%, 100% 26%, 95.5% 41%, 98.5% 55%, 93% 66%, 96% 82%, 90% 90%, 66% 94%, 38% 100%, 16% 93%, 6% 80%);
+  position: fixed;
+  inset: 0;
+  z-index: 9998;
+  overflow: hidden;
+  pointer-events: none;
+  contain: strict;
+  display: grid;
+  align-items: center;
+  justify-items: center;
+}
+.triggered-stage.tr-size-small { --tr-h: 16vh; }
+.triggered-stage.tr-size-large { --tr-h: 36vh; }
+
+.triggered-stage .tr-strip {
+  position: relative;
+  width: 108vw;
+  height: var(--tr-h);
+  margin: 0 -4vw;
+  rotate: -3deg;
+  container-type: size;
+}
+.triggered-stage .tr-shadow,
+.triggered-stage .tr-band {
+  position: absolute;
+  inset: 0;
+  clip-path: var(--tr-stroke);
+}
+.triggered-stage .tr-shadow {
+  background: var(--tr-ink);
+  translate: 0 7%;
+  scale: 1 1.1;
+}
+.triggered-stage .tr-band {
+  background: linear-gradient(175deg, color-mix(in oklab, var(--tr-color), white 14%), var(--tr-color) 45%, color-mix(in oklab, var(--tr-color), var(--tr-ink) 45%));
+}
+
+/* Bristle marks dragged along the stroke. */
+.triggered-stage .tr-streaks {
+  position: absolute;
+  inset: 0 -30%;
+  opacity: 0.4;
+  background:
+    linear-gradient(90deg, transparent 12%, var(--tr-ink) 40%, transparent 78%) 0 14% / 62% 1.6% no-repeat,
+    linear-gradient(90deg, transparent, var(--tr-pale) 35%, transparent) 60% 27% / 48% 1% no-repeat,
+    linear-gradient(90deg, transparent, var(--tr-ink) 60%, transparent) 90% 38% / 55% 2.4% no-repeat,
+    linear-gradient(90deg, transparent, var(--tr-pale) 50%, transparent) 10% 63% / 40% 1.4% no-repeat,
+    linear-gradient(90deg, transparent, var(--tr-ink) 45%, transparent) 45% 77% / 66% 1.2% no-repeat,
+    linear-gradient(90deg, transparent, var(--tr-ink) 30%, transparent) 75% 88% / 50% 2.8% no-repeat;
+}
+
+.triggered-stage .tr-art {
+  position: absolute;
+  inset: 0 9% 0 47%;
+  clip-path: polygon(9% 0, 100% 0, 91% 100%, 0 100%);
+  background: color-mix(in oklab, var(--tr-color), var(--tr-ink) 72%);
+}
+.triggered-stage .tr-art > * {
+  width: 100%;
+  height: 100%;
+  border: none;
+  object-fit: cover;
+  object-position: 50% var(--tr-focus);
+}
+
+.triggered-stage .tr-words {
+  position: absolute;
+  inset: 0 54% 0 9%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-end;
+  font-family: "Modesto Condensed", "Signika", sans-serif;
+  color: var(--tr-pale);
+  text-align: right;
+  white-space: nowrap;
+}
+.triggered-stage .tr-no-art .tr-words { inset: 0 10%; align-items: center; }
+.triggered-stage .tr-text {
+  font-size: min(calc(68cqh * var(--tr-fit)), calc(9.5cqw * var(--tr-fit)));
+  font-weight: 700;
+  line-height: 0.92;
+  -webkit-text-stroke: 0.09em var(--tr-ink);
+  paint-order: stroke fill;
+}
+.triggered-stage .tr-name {
+  font-size: min(19cqh, 3cqw);
+  line-height: 1.1;
+  -webkit-text-stroke: 0.14em var(--tr-ink);
+  paint-order: stroke fill;
+}
+
+/* Slash: the stroke is drawn from left to right, the words and the art meet in the middle, and it all wipes away. */
+.tr-slash .tr-shadow { animation: tr-wipe var(--tr-length) both; }
+.tr-slash .tr-band { animation: tr-wipe-band var(--tr-length) both; }
+.tr-slash .tr-streaks { animation: tr-drag var(--tr-length) linear both; }
+.tr-slash .tr-art > * { animation: tr-look var(--tr-length) cubic-bezier(0.1, 0.9, 0.3, 1) both; }
+.tr-slash .tr-words { animation: tr-slam var(--tr-length) both; }
+@keyframes tr-wipe {
+  0% { clip-path: polygon(0 58%, 0 58%, 0 58%, 0 58%, 0 58%, 0 58%, 0 58%, 0 58%, 0 58%, 0 58%, 0 58%, 0 58%, 0 58%, 0 58%, 0 58%, 0 58%, 0 58%, 0 58%); animation-timing-function: cubic-bezier(0.1, 0.8, 0.2, 1); }
+  15%, 84% { clip-path: var(--tr-stroke); translate: 0 7%; animation-timing-function: cubic-bezier(0.7, 0, 0.9, 0.3); }
+  100% { clip-path: var(--tr-stroke); translate: 110vw 7%; }
+}
+@keyframes tr-wipe-band {
+  0%, 3% { clip-path: polygon(0 58%, 0 58%, 0 58%, 0 58%, 0 58%, 0 58%, 0 58%, 0 58%, 0 58%, 0 58%, 0 58%, 0 58%, 0 58%, 0 58%, 0 58%, 0 58%, 0 58%, 0 58%); animation-timing-function: cubic-bezier(0.1, 0.8, 0.2, 1); }
+  19%, 82% { clip-path: var(--tr-stroke); translate: 0; animation-timing-function: cubic-bezier(0.7, 0, 0.9, 0.3); }
+  98%, 100% { clip-path: var(--tr-stroke); translate: 110vw 0; }
+}
+@keyframes tr-drag { from { translate: -14% 0; } to { translate: 14% 0; } }
+@keyframes tr-look {
+  0%, 6% { translate: 45% 0; scale: 1.25; }
+  28% { translate: 0.8% 0; scale: 1.06; animation-timing-function: linear; }
+  84%, 100% { translate: -0.8% 0; scale: 1.02; }
+}
+@keyframes tr-slam {
+  0%, 10% { translate: -60vw 0; opacity: 0; animation-timing-function: cubic-bezier(0.1, 0.9, 0.3, 1); }
+  26% { translate: 0; opacity: 1; animation-timing-function: linear; }
+  82% { translate: 1.2vw 0; opacity: 1; animation-timing-function: cubic-bezier(0.7, 0, 0.9, 0.3); }
+  98%, 100% { translate: 112vw 0; opacity: 1; }
+}
+
+/* Cleave: the strip snaps in whole, a blade goes through it, and the two halves slide apart. */
+.triggered-stage .tr-half {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-items: center;
+  justify-items: center;
+}
+.triggered-stage .tr-upper { clip-path: polygon(0 0, 100% 0, 100% 40%, 0 60%); animation: tr-part-up var(--tr-length) both; }
+.triggered-stage .tr-lower { clip-path: polygon(0 60%, 100% 40%, 100% 100%, 0 100%); animation: tr-part-down var(--tr-length) both; }
+.tr-cleave .tr-strip { animation: tr-snap var(--tr-length) both; }
+.triggered-stage .tr-cut {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: calc(hypot(100vw, 20vh) * 1.1);
+  height: 0.9vh;
+  background: var(--tr-pale);
+  clip-path: polygon(0 50%, 60% 0, 100% 50%, 60% 100%);
+  translate: -50% -50%;
+  rotate: calc(-1 * atan2(20vh, 100vw));
+  animation: tr-cut var(--tr-length) both;
+}
+@keyframes tr-snap {
+  0% { scale: 1.12 0; animation-timing-function: cubic-bezier(0.1, 0.9, 0.3, 1.2); }
+  12%, 100% { scale: 1; }
+}
+@keyframes tr-cut {
+  0%, 44% { clip-path: polygon(0 50%, 0 50%, 0 50%, 0 50%); opacity: 1; animation-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1); }
+  52% { clip-path: polygon(0 50%, 60% 0, 100% 50%, 60% 100%); opacity: 1; }
+  64%, 100% { clip-path: polygon(100% 50%, 100% 50%, 100% 50%, 100% 50%); opacity: 1; }
+}
+@keyframes tr-part-up {
+  0%, 51% { transform: none; animation-timing-function: cubic-bezier(0.1, 0.9, 0.3, 1); }
+  60% { transform: translate(1.6vw, -1.2vh); opacity: 1; animation-timing-function: linear; }
+  82% { transform: translate(2.2vw, -1.6vh); opacity: 1; animation-timing-function: cubic-bezier(0.7, 0, 0.9, 0.3); }
+  100% { transform: translate(105vw, -22vh); opacity: 1; }
+}
+@keyframes tr-part-down {
+  0%, 51% { transform: none; animation-timing-function: cubic-bezier(0.1, 0.9, 0.3, 1); }
+  60% { transform: translate(-1.6vw, 1.2vh); opacity: 1; animation-timing-function: linear; }
+  82% { transform: translate(-2.2vw, 1.6vh); opacity: 1; animation-timing-function: cubic-bezier(0.7, 0, 0.9, 0.3); }
+  100% { transform: translate(-105vw, 22vh); opacity: 1; }
+}
+
+/* Topple: a drained strip drops in, loses its left nail, swings, and falls off the screen. */
+.tr-topple .tr-band { filter: grayscale(0.85) brightness(0.8); }
+.tr-topple .tr-strip { transform-origin: 88% 30%; animation: tr-topple var(--tr-length) both; }
+@keyframes tr-topple {
+  0% { transform: translateY(-75vh) rotate(3deg); animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6); }
+  14% { transform: translateY(0) rotate(3deg); animation-timing-function: ease-out; }
+  18% { transform: translateY(-2vh) rotate(3deg); animation-timing-function: ease-in; }
+  22%, 50% { transform: translateY(0) rotate(3deg); animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.5); }
+  62% { transform: translateY(0) rotate(-9deg); animation-timing-function: ease-in-out; }
+  70% { transform: translateY(0) rotate(-5deg); animation-timing-function: ease-in-out; }
+  78% { transform: translateY(0) rotate(-7deg); animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.5); }
+  100% { transform: translateY(105vh) rotate(-24deg); }
+}
+
+/* Clips. */
+.triggered-stage .tr-clip {
+  max-width: 100vw;
+  max-height: 100vh;
+  border: none;
+  object-fit: contain;
+  animation: tr-flick-in var(--tr-flick) cubic-bezier(0.1, 0.8, 0.3, 1) both;
+}
+.triggered-stage.tr-size-small .tr-clip { height: 25vh; }
+.triggered-stage.tr-size-medium .tr-clip { height: 40vh; }
+.triggered-stage.tr-size-large .tr-clip { height: 65vh; }
+.triggered-stage.tr-size-full .tr-clip { width: 100vw; height: 100vh; animation-name: tr-fade-in; }
+.triggered-stage.tr-leaving .tr-clip { animation: tr-flick-out var(--tr-flick) cubic-bezier(0.7, 0, 0.9, 0.3) both; }
+.triggered-stage.tr-size-full.tr-leaving .tr-clip { animation-name: tr-fade-out; }
+@keyframes tr-flick-in { from { translate: -100vw 0; } to { translate: 0; } }
+@keyframes tr-flick-out { from { translate: 0; } to { translate: 100vw 0; } }
+@keyframes tr-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes tr-fade-out { from { opacity: 1; } to { opacity: 0; } }
+
+/* Gentle: for reduced motion and Foundry's photosensitive mode. */
+.triggered-stage.tr-gentle .tr-strip,
+.triggered-stage.tr-gentle .tr-strip * { animation: none; }
+.triggered-stage.tr-gentle:not(.tr-screen) { animation: tr-gentle var(--tr-length) both; }
+.triggered-stage.tr-gentle .tr-clip { animation-name: tr-fade-in; }
+.triggered-stage.tr-gentle.tr-leaving .tr-clip { animation-name: tr-fade-out; }
+@keyframes tr-gentle { 0%, 100% { opacity: 0; } 20%, 80% { opacity: 1; } }
+
+/* The trigger list. */
+.triggered-list .window-content { gap: 0.75rem; }
+.triggered-list ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; overflow-y: auto; }
+.triggered-list li { display: grid; grid-template-columns: auto 2.75rem 1fr auto; align-items: center; gap: 0.6rem; margin: 0; padding: 0.45rem 0.25rem; border-bottom: 1px solid var(--color-border-light-tertiary, #8884); }
+.triggered-list li.off > :not(input, .tr-buttons) { opacity: 0.5; }
+.triggered-list li img { width: 2.75rem; height: 2.75rem; object-fit: cover; object-position: 50% 15%; border: none; border-radius: 3px; }
+.triggered-list li i.tr-face { width: 2.75rem; text-align: center; font-size: 1.5rem; }
+.triggered-list .tr-what { min-width: 0; }
+.triggered-list .tr-what strong, .triggered-list .tr-what span { display: block; overflow-wrap: anywhere; }
+.triggered-list .tr-buttons { display: flex; gap: 0.25rem; }
+.triggered-list .tr-buttons button { width: 2rem; height: 2rem; padding: 0; }
+.triggered-list .tr-empty { margin: 1rem 0; text-align: center; }
+
+.triggered-editor [hidden] { display: none !important; }
+.triggered-editor .window-content { overflow-y: auto; }
