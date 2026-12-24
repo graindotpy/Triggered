@@ -12,8 +12,10 @@ export const ANYONE = "anyone";
 
 export const WHEN = ["critical", "fumble", "value"];
 export const ROLLS = ["attack", "any"];
-export const CUT_INS = ["slash", "cleave", "topple"];
-export const EFFECTS = [...CUT_INS, "screen", "token", "none"];
+export const CUT_INS = ["rip", "slash", "cleave", "topple"];
+/** Effects with a character's art in them. "frame" is someone's own green-screen animation around it. */
+export const WITH_ART = [...CUT_INS, "frame"];
+export const EFFECTS = [...WITH_ART, "screen", "token", "none"];
 export const SIZES = ["small", "medium", "large", "full", "own"];
 
 /** How a cut-in's art sits until someone moves it: just filling the strip, at the upper middle of the picture. */
@@ -45,6 +47,7 @@ export function placeArt(picture, view, { artX, artY, zoom }) {
 export function sizesFor(effect) {
   if ( effect === "screen" ) return SIZES;
   if ( effect === "token" ) return ["small", "medium", "large", "own"];
+  if ( effect === "frame" ) return ["small", "medium", "large", "full"];
   return ["small", "medium", "large"];
 }
 
@@ -81,7 +84,8 @@ export function normalizeTrigger(data, makeId = () => "") {
     value = data.triggerValue;
     rolls = "any";
   }
-  effect = oneOf(effect, EFFECTS, "slash");
+  effect = oneOf(effect, EFFECTS, "rip");
+  const color = v => /^#[0-9a-f]{6}$/i.test(text(v)) ? text(v).toLowerCase() : "";
   return {
     id: text(data.id) || makeId(),
     enabled: data.enabled !== false,
@@ -92,13 +96,16 @@ export function normalizeTrigger(data, makeId = () => "") {
     effect,
     size: oneOf(size, sizesFor(effect), "medium"),
     text: text(data.text),
-    color: /^#[0-9a-f]{6}$/i.test(text(data.color)) ? text(data.color).toLowerCase() : "",
+    color: color(data.color),
     image: text(data.image),
     // 2.0.1 had only an up-and-down slider, for which part of the art lined up with the strip.
     artX: number(data.artX, 0, 100, ART.artX),
     artY: number(data.artY, 0, 100, data.focus === undefined ? ART.artY : 14.5 + (number(data.focus, 0, 100, 25) * 0.71)),
     zoom: number(data.zoom, 1, MAX_ZOOM, ART.zoom),
     clip: text(clip),
+    // A green-screen animation's colours: the one to remove, and the one to put the art in. Empty finds them.
+    cut: color(data.cut),
+    fill: color(data.fill),
     sound: text(data.sound),
     volume: number(data.volume, 0, 1, 0.8),
     macroId: text(data.macroId)

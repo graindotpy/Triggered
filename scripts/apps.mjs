@@ -1,5 +1,5 @@
 /** The GM's windows: the list of triggers, and the editor for one of them. */
-import { ANYONE, ART, CUT_INS, EFFECTS, MAX_ZOOM, MOD, PARTY, ROLLS, WHEN, normalizeTrigger, sizesFor } from "./rules.mjs";
+import { ANYONE, ART, CUT_INS, EFFECTS, MAX_ZOOM, MOD, PARTY, ROLLS, WHEN, WITH_ART, isFilePath, isVideo, normalizeTrigger, sizesFor } from "./rules.mjs";
 import { defaultText, getTriggers, look, play } from "./main.mjs";
 import { still } from "./stage.mjs";
 
@@ -17,10 +17,10 @@ function example(trigger) {
 
 function tryOut(trigger) {
   if ( game.settings.get(MOD, "show") === "off" ) return void ui.notifications.info(t("Warn.Off"));
-  if ( ["screen", "token"].includes(trigger.effect) && !trigger.clip ) return void ui.notifications.warn(t("Warn.NoClip"));
+  if ( ["frame", "screen", "token"].includes(trigger.effect) && !trigger.clip ) return void ui.notifications.warn(t("Warn.NoClip"));
   const who = example(trigger);
   if ( trigger.effect === "token" && !who.token ) return void ui.notifications.warn(t("Warn.NoToken"));
-  play(trigger, who).then(ok => { if ( !ok && trigger.effect === "screen" ) ui.notifications.warn(t("Warn.Clip")); });
+  play(trigger, who).then(ok => { if ( !ok && ["frame", "screen"].includes(trigger.effect) ) ui.notifications.warn(t("Warn.Clip")); });
 }
 
 export class TriggerList extends HandlebarsApplicationMixin(ApplicationV2) {
@@ -147,7 +147,9 @@ export class TriggerEditor extends HandlebarsApplicationMixin(ApplicationV2) {
   /** Draw the strip as the form has it now. */
   async #preview() {
     const trigger = this.#read();
-    if ( !CUT_INS.includes(trigger.effect) ) return;
+    if ( !WITH_ART.includes(trigger.effect) ) return;
+    // A half-typed path isn't worth asking the server for.
+    if ( trigger.effect === "frame" && !(isFilePath(trigger.clip) && isVideo(trigger.clip)) ) trigger.clip = "";
     const who = example(trigger);
     const drawn = await this.#still.draw(look(trigger, who));
     if ( !drawn || !this.element ) return;

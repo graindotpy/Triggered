@@ -5,7 +5,8 @@
  * person who can see the roll. Macros run on one client only.
  */
 import { TriggerList } from "./apps.mjs";
-import { CUT_INS, MOD, isFilePath, matchTriggers, normalizeTrigger, normalizeTriggers, rollOutcomes } from "./rules.mjs";
+import { MOD, WITH_ART, isFilePath, isVideo, matchTriggers, normalizeTrigger, normalizeTriggers, rollOutcomes } from "./rules.mjs";
+import { preloadFrames } from "./frame.mjs";
 import * as stage from "./stage.mjs";
 
 /** Longest to wait for Dice So Nice, in ms, in case it never reports that the dice have landed. */
@@ -24,7 +25,7 @@ Hooks.once("init", () => {
   });
   game.settings.register(MOD, "length", {
     name: "TRIGGERED.Settings.Length.Name", hint: "TRIGGERED.Settings.Length.Hint", scope: "world", config: true,
-    type: new foundry.data.fields.NumberField({ required: true, nullable: false, min: 1, max: 4, step: 0.1, initial: 1.8 })
+    type: new foundry.data.fields.NumberField({ required: true, nullable: false, min: 0.8, max: 4, step: 0.1, initial: 1.4 })
   });
   game.settings.register(MOD, "show", {
     name: "TRIGGERED.Settings.Show.Name", hint: "TRIGGERED.Settings.Show.Hint", scope: "client", config: true,
@@ -109,8 +110,8 @@ export async function play(data, { actor = null, token = null, natural = null, u
   if ( trigger.effect === "none" ) { onStart(); return true; }
   if ( trigger.effect === "token" ) { onStart(); return playOnToken(trigger, token); }
 
-  const clip = trigger.effect === "screen" ? clipFile(trigger.clip) : null;
-  if ( trigger.effect === "screen" && !clip ) { onStart(); return false; }
+  const needsClip = ["screen", "frame"].includes(trigger.effect), clip = needsClip ? clipFile(trigger.clip) : null;
+  if ( needsClip && !clip ) { onStart(); return false; }
   return stage.show({
     ...look(trigger, { actor, token, natural, user, name }), clip, onStart,
     volume: trigger.volume * game.settings.get("core", "globalInterfaceVolume"),
@@ -127,7 +128,8 @@ export function look(trigger, { actor = null, token = null, natural = null, user
     text: trigger.text || defaultText(trigger, natural),
     name: name || token?.document?.name || actor?.name || "",
     color: trigger.color || String(player?.color?.css ?? player?.color ?? ""),
-    image: trigger.image || actor?.img
+    image: trigger.image || actor?.img,
+    clip: trigger.clip, cut: trigger.cut, fill: trigger.fill
   };
 }
 
@@ -164,9 +166,10 @@ function playOnToken(trigger, token) {
 
 function preload() {
   if ( !game.ready ) return;
-  if ( game.settings.get(MOD, "show") === "off" ) return stage.preload([]);
-  stage.preload(getTriggers().filter(t => t.enabled).flatMap(t => {
+  const on = game.settings.get(MOD, "show") === "off" ? [] : getTriggers().filter(t => t.enabled);
+  preloadFrames(on.filter(t => t.effect === "frame" && isFilePath(t.clip) && isVideo(t.clip)).map(t => t.clip));
+  stage.preload(on.flatMap(t => {
     if ( t.effect === "screen" ) return isFilePath(t.clip) ? [t.clip] : [];
-    return CUT_INS.includes(t.effect) ? [t.image || game.actors.get(t.actorId)?.img] : [];
+    return WITH_ART.includes(t.effect) ? [t.image || game.actors.get(t.actorId)?.img] : [];
   }));
 }

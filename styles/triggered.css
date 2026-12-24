@@ -5,7 +5,7 @@
   --tr-ink: #1c1522;
   --tr-pale: #fbf4e4;
   --tr-h: 18vh;
-  --tr-length: 1.8s;
+  --tr-length: 1.4s;
   /* The edges of a blade stroke: pointed where it starts, torn where it ends. */
   --tr-stroke: polygon(0 58%, 7% 22%, 19% 9%, 46% 4%, 71% 0, 90% 3%, 97% 0, 94.5% 17%, 100% 26%, 95.5% 41%, 98.5% 55%, 93% 66%, 96% 82%, 90% 90%, 66% 94%, 38% 100%, 16% 93%, 6% 80%);
   position: fixed;
@@ -187,6 +187,16 @@
   78% { transform: translateY(0) rotate(-7deg); animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.5); }
   100% { transform: translateY(105vh) rotate(-24deg); }
 }
+
+/* Rip and green-screen animations are drawn by the script. */
+.triggered-stage .tr-canvas { display: block; font-family: "Modesto Condensed", "Signika", sans-serif; }
+.tr-rip .tr-canvas { width: 100vw; height: calc(var(--tr-h) * 2.9); }
+.tr-own .tr-canvas { width: min(var(--tr-w), calc(100vh * var(--tr-shape))); aspect-ratio: var(--tr-shape); --tr-w: 65vw; }
+.tr-size-small .tr-canvas { --tr-w: 45vw; }
+.tr-size-large .tr-canvas { --tr-w: 85vw; }
+.tr-size-full .tr-canvas { --tr-w: 100vw; }
+/* Animations made to run off the sides of the screen would stop dead at a smaller size. */
+.tr-own:not(.tr-size-full) .tr-canvas { mask-image: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent); }
 
 /* Clips. */
 .triggered-stage .tr-clip {

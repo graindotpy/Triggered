@@ -42,7 +42,7 @@ test("a normalized trigger survives being normalized again", () => {
 test("bad values fall back", () => {
   const t = normalizeTrigger({ effect: "bang", size: "own", value: 99, volume: "", zoom: -5, color: "red", when: "x" });
   assert.deepEqual([t.effect, t.size, t.value, t.volume, t.zoom, t.color, t.when, t.actorId],
-    ["slash", "medium", 20, 0.8, 1, "", "critical", PARTY]);
+    ["rip", "medium", 20, 0.8, 1, "", "critical", PARTY]);
   assert.equal(normalizeTrigger({ volume: 0 }).volume, 0);
   assert.ok(!sizesFor("slash").includes("full"));
 });

@@ -9,7 +9,7 @@ Flashes a character's cut-in, a video, a sound or a macro across the table when 
 
 ## What it's for
 
-Some rolls deserve a moment. When Lyra lands a critical hit, a slim strip slashes across everyone's screen with her portrait, her name and "Critical!", and a second or two later it's gone. You decide who gets one, on which rolls, and what it looks like.
+Some rolls deserve a moment. When Lyra lands a critical hit, the screen tears open on her eyes with "Critical!" across it, and about a second later it's gone. You decide who gets one, on which rolls, and what it looks like.
 
 ## When to use it
 
@@ -21,7 +21,7 @@ Turn it on in any world. It does nothing until you add a trigger. A good first o
 2. Click **Add trigger**.
 3. Choose **who rolls**: one character, any player's character, or anyone, monsters included.
 4. Choose **what they roll**: a critical hit, a fumble, or a number on the d20. In D&D you can also choose between attack rolls only and any d20 roll.
-5. Choose the **effect**. For a cut-in, a preview at the top of the window shows the strip as it will look. Click **Try it** to see it move on your own screen.
+5. Choose the **effect**. For a cut-in or a green-screen animation, a preview at the top of the window shows how it will look. Click **Try it** to see it move on your own screen.
 6. Click **Save trigger**.
 
 In the list you can try, edit, duplicate or delete each trigger, and use its checkbox to turn it off for a while.
@@ -32,9 +32,11 @@ If a character has a trigger of their own for a roll, it plays instead of the on
 
 | Effect | What you see |
 |---|---|
+| **Rip cut-in** | The screen tears open on the character's eyes, holds for a beat, and shreds away. |
 | **Slash cut-in** | A painted stroke sweeps across the screen, and the character's portrait and words meet in the middle. |
 | **Cleave cut-in** | The strip snaps in, a blade cuts through it, and the two halves slide apart. |
 | **Topple cut-in** | A drained, grey strip drops in, loses a nail, swings, and falls off the screen. Made for fumbles. |
+| **Your own green-screen animation** | A video you upload, with the character's art playing inside it. |
 | **Clip across the screen** | Your own video or picture flicks in, plays once and flicks out. |
 | **Clip on the token** | Your own video plays on the map, on the token that rolled. Needs the Sequencer module. |
 | **Sound or macro only** | Nothing on screen. |
@@ -43,10 +45,24 @@ Every effect can also play a sound and run a macro.
 
 For a cut-in you can choose:
 
-- **Size.** Small, medium or large. All three are strips, so the map stays in view.
+- **Size.** Small, medium or large. None of them fills the screen, so the map stays in view.
 - **Words.** Left empty, it says "Critical!", "Fumble!" or the number rolled.
 - **Colour.** Left empty, it's the player's own colour.
 - **Art.** Left empty, it's the portrait from the character's sheet. A picture of the head and shoulders works best.
+
+### Using your own green-screen animation
+
+One animation can serve every character, because the module puts the art in as it plays.
+
+1. Choose **Your own green-screen animation** as the effect.
+2. Next to **Clip**, click the folder button and upload your video (WebM or MP4), or pick one you've uploaded before.
+3. The preview shows it with the character's art in place. Drag and scroll to frame the art.
+
+The video needs one flat, strong colour around the animation and a different one where the art goes. Green and blue are a good pair. A see-through background works too. White, black and grey always stay as they are, so use those for outlines and lettering, and keep both flat colours out of the rest of the animation.
+
+The module finds both colours by itself. If it picks the wrong ones, set **Colour to remove** and **Colour for the art**.
+
+The animation plays for its own length, up to 12 seconds, with its own sound, so trim any empty time off the end. It can be small, medium, large or fill the screen; if it was drawn to run off both sides, **Fill the screen** suits it best.
 
 ### Framing the art
 
@@ -54,7 +70,7 @@ In the preview, **drag the art** to move it and **scroll** to zoom, so you can c
 
 The framing belongs to the trigger. The one for any player's character uses the same framing for everybody, so when faces sit in different places, duplicate it and choose one character for each copy. The preview says whose art it's showing; select a token first to see that character's.
 
-A clip across the screen can also be shown at its own size, or fill the screen.
+A clip across the screen can be shown at its own size, or fill the screen.
 
 ## At the table
 
@@ -73,5 +89,5 @@ Your triggers carry over. Clips that used to play on the token now cross the scr
 | Setting | Who | Default | What it does |
 |---|---|---|---|
 | Triggers | GM | None | Opens the list of triggers. |
-| Cut-in length | GM | 1.8 seconds | How long a character cut-in stays on screen, from 1 to 4 seconds. Clips play for their own length, up to 12 seconds. |
-| Show roll effects | Each person | Full animation | Full animation, a gentle fade with no movement, or off. Foundry's photosensitive mode always uses the gentle fade. |
+| Cut-in length | GM | 1.4 seconds | How long a character cut-in stays on screen, from 0.8 to 4 seconds. Clips and green-screen animations play for their own length, up to 12 seconds. |
+| Show roll effects | Each person | Full animation | Full animation, a gentle fade with no movement (a green-screen animation shows as one still picture), or off. Foundry's photosensitive mode always uses the gentle fade. |

@@ -2,6 +2,8 @@
  * Draws effects over the screen: the cut-in strips and full-screen clips. Only needs a page, no Foundry globals.
  * One effect shows at a time; a few more wait their turn.
  */
+import { drawFrame, loadFrame } from "./frame.mjs";
+import { RIP_VIEW, drawRip } from "./rip.mjs";
 import { ART, CUT_INS, isVideo, placeArt } from "./rules.mjs";
 
 /** Effects waiting beyond this are dropped, so a dozen rolls at once don't take over the screen. */
@@ -12,12 +14,16 @@ const MAX_LOAD = 4000;
 /** How long a clip's own flick on and off the screen takes, and how long a still picture stays, in ms. */
 const FLICK = 260;
 
+/** Effects drawn on a canvas, frame by frame. The others are elements moved by the stylesheet. */
+const PAINTED = ["rip", "frame"];
+const LENGTH = 1.4;
+
 const waiting = [];
 let running = false;
 
 /**
  * @typedef {object} Effect
- * @property {string} effect     "slash", "cleave", "topple" or "screen".
+ * @property {string} effect     "rip", "slash", "cleave", "topple", "frame" or "screen".
  * @property {string} size
  * @property {string} [text]     The big words of a cut-in.
  * @property {string} [name]     The character's name, under the words.
@@ -26,7 +32,9 @@ let running = false;
  * @property {number} [artX]     Where the art sits; see placeArt in rules.mjs.
  * @property {number} [artY]
  * @property {number} [zoom]
- * @property {string} [clip]     The file to play for "screen".
+ * @property {string} [clip]     The file to play for "screen" and "frame".
+ * @property {string} [cut]      For "frame": the colour to remove, and the one to put the art in. Empty finds them.
+ * @property {string} [fill]
  * @property {number} [volume]   For a clip's own sound.
  * @property {number} [length]   Seconds a cut-in lasts.
  * @property {boolean} [gentle]  Fade in and out, without movement.
@@ -57,7 +65,8 @@ async function next() {
   running = !!job;
   if ( !job ) return;
   let ok = false;
-  try { ok = await (CUT_INS.includes(job.effect.effect) ? cutIn(job.effect) : clip(job.effect)); }
+  const way = PAINTED.includes(job.effect.effect) ? painted : CUT_INS.includes(job.effect.effect) ? cutIn : clip;
+  try { ok = await way(job.effect); }
   catch (e) { console.error("Triggered | The effect couldn't be shown.", e); }
   job.resolve(ok);
   next();
@@ -72,7 +81,7 @@ const el = (className, parent) => {
 };
 
 function stage(effect) {
-  const root = el(`triggered-stage tr-${effect.effect} tr-size-${effect.size}`);
+  const root = el(`triggered-stage tr-${effect.effect === "frame" ? "own" : effect.effect} tr-size-${effect.size}`);
   root.classList.toggle("tr-gentle", !!effect.gentle);
   root.setAttribute("aria-hidden", "true");
   if ( effect.color ) root.style.setProperty("--tr-color", effect.color);
@@ -81,10 +90,12 @@ function stage(effect) {
 }
 
 /** An image or silent looping video, ready to be shown. Null if it doesn't load. */
-async function loadArt(src) {
+async function loadArt(src, { readable = false } = {}) {
   if ( !src ) return null;
   const video = isVideo(src);
   const art = document.createElement(video ? "video" : "img");
+  // The browser only lets WebGL use a picture from another server if that server allows it.
+  if ( readable ) art.crossOrigin = "anonymous";
   if ( video ) Object.assign(art, { muted: true, loop: true, autoplay: true, playsInline: true });
   const loaded = new Promise(resolve => {
     art.addEventListener(video ? "loadeddata" : "load", () => resolve(true), { once: true });
@@ -127,17 +138,111 @@ function arrange(root, picture, { artX = ART.artX, artY = ART.artY, zoom = ART.z
 const sizeOf = art => ({ width: art?.videoWidth || art?.naturalWidth || 1, height: art?.videoHeight || art?.naturalHeight || 1 });
 
 /**
+ * An effect drawn on a canvas, ready to be put on a stage. Null if its animation can't be played.
+ * @param {Effect} effect
+ * @returns {Promise<{canvas: HTMLCanvasElement, rest: number, video: HTMLVideoElement|null, length: number,
+ *   hasArt: boolean, arrange: (art: object) => object, paint: (time: number) => void}|null>}
+ *   `rest`: the moment to show when it's held still. `arrange` also sizes the canvas, so it has to be on the page.
+ */
+async function painter(effect) {
+  const own = effect.effect === "frame";
+  let frame = null;
+  if ( own ) {
+    try { frame = await loadFrame(effect.clip, effect); }
+    catch (e) { console.warn(`Triggered | ${e.message}`); return null; }
+  }
+  const [art, video] = await Promise.all([loadArt(effect.image, { readable: own }), frame?.video(frame.at)]);
+  if ( own && !video ) return null;
+  const canvas = document.createElement("canvas"), g = canvas.getContext("2d");
+  canvas.className = "tr-canvas";
+  const length = own ? frame.length : effect.length ?? LENGTH;
+  const area = own ? frame.area : RIP_VIEW;
+  if ( own ) canvas.style.setProperty("--tr-shape", frame.width / frame.height);
+  let placed = null, font = "sans-serif", room = { width: 1, height: 1 };
+  return {
+    canvas, video, length, rest: own ? frame.at : length / 2, hasArt: !!art && (!own || !!frame.fill),
+    arrange({ artX = ART.artX, artY = ART.artY, zoom = ART.zoom }) {
+      const wide = canvas.clientWidth || 1, tall = canvas.clientHeight || 1;
+      const sharp = Math.min(devicePixelRatio || 1, 2, (own ? Math.max(1280, frame.width) : 2560) / wide);
+      canvas.width = Math.round(wide * sharp);
+      canvas.height = Math.round(tall * sharp);
+      font = getComputedStyle(canvas).fontFamily;
+      room = { width: area.width * wide, height: area.height * tall };
+      placed = placeArt(sizeOf(art), room, { artX, artY, zoom });
+      return { ...placed, pixels: { width: placed.width * room.width / 100, height: placed.height * room.height / 100 } };
+    },
+    paint(time) {
+      if ( own ) drawFrame(g, frame, video, art, placed, effect.color);
+      else drawRip(g, time, { length, art, placed, color: effect.color || "#b8862b", text: effect.text ?? "", font });
+    }
+  };
+}
+
+/** Wait for a canvas's font: unlike text on the page, what's drawn doesn't change once the font arrives. */
+const fontFor = (canvas, text) => Promise.race([wait(1000),
+  Promise.resolve(document.fonts?.load(`700 40px ${getComputedStyle(canvas).fontFamily}`, text || "A")).catch(() => {})]);
+
+/** Play an effect that's drawn on a canvas. */
+async function painted(effect) {
+  if ( (effect.effect === "frame") && !effect.clip ) return false;
+  const paint = await painter(effect);
+  if ( !paint ) return false;
+  const { root, stopped } = stage(effect);
+  const { video } = paint;
+  root.append(paint.canvas);
+  // Gentle: one still moment that fades in and out.
+  const length = effect.gentle ? effect.length ?? LENGTH : paint.length;
+  root.style.setProperty("--tr-length", `${length}s`);
+  document.body.append(root);
+  try {
+    await fontFor(paint.canvas, effect.text);
+    paint.arrange(effect);
+    if ( effect.gentle ) paint.paint(paint.rest);
+    let over;
+    const ended = new Promise(r => over = r);
+    if ( video ) {
+      video.currentTime = 0;
+      video.addEventListener("ended", over, { once: true });
+      Object.assign(video, { muted: false, volume: Math.min(1, Math.max(0, effect.volume ?? 1)) });
+      try { await video.play(); }
+      catch {
+        // The browser won't play sound before the first click on the page.
+        video.muted = true;
+        try { await video.play(); } catch { return false; }
+      }
+    }
+    effect.onStart?.();
+    const start = performance.now();
+    let going = !effect.gentle;
+    const step = () => {
+      if ( !going ) return;
+      paint.paint((performance.now() - start) / 1000);
+      requestAnimationFrame(step);
+    };
+    step();
+    // A loading hiccup may make a video run a little over its length.
+    await Promise.race([stopped, ...(video && !effect.gentle ? [ended, wait((length * 1000) + 1500)] : [wait(length * 1000)])]);
+    going = false;
+  }
+  finally {
+    video?.pause();
+    root.remove();
+  }
+  return true;
+}
+
+/**
  * A cut-in held still, for the editor. Fills whatever it's put in, as wide as the screen would be.
  * @param {HTMLElement} frame
  * @returns {{draw: (effect: Effect) => Promise<boolean>, arrange: (art: object) => object|null, view: () => object|null}}
  */
 export function still(frame) {
-  let root = null, art = null, src = null, turn = 0;
+  let root = null, art = null, src = null, turn = 0, paint = null, placed = null;
   const fit = () => {
     const win = frame.ownerDocument.defaultView;
     const scale = frame.clientWidth / win.innerWidth;
     // The strip and its tilt, with a little room above and below.
-    const tall = root.querySelector(".tr-strip").offsetHeight + (win.innerWidth * 0.075);
+    const tall = paint ? paint.canvas.offsetHeight : root.querySelector(".tr-strip").offsetHeight + (win.innerWidth * 0.075);
     frame.style.height = `${Math.round(tall * scale)}px`;
     root.style.transform = `translate(-50%, -50%) scale(${scale})`;
   };
@@ -152,6 +257,24 @@ export function still(frame) {
     /** Draw the cut-in anew. False if a later call overtook this one. */
     async draw(effect) {
       const mine = ++turn;
+      if ( PAINTED.includes(effect.effect) ) {
+        const made = effect.effect === "frame" && !effect.clip ? null : await painter(effect);
+        if ( mine !== turn ) return false;
+        root?.remove();
+        root = null;
+        paint = made;
+        if ( !paint ) { frame.style.height = "0"; return true; }
+        ({ root } = stage(effect));
+        root.classList.add("tr-still");
+        root.append(paint.canvas);
+        frame.append(root);
+        fit();
+        await fontFor(paint.canvas, effect.text);
+        if ( mine !== turn ) return false;
+        placed = paint.arrange(effect);
+        paint.paint(paint.rest);
+        return true;
+      }
       if ( effect.image !== src ) {
         const loaded = await loadArt(effect.image);
         if ( mine !== turn ) return false;
@@ -160,6 +283,7 @@ export function still(frame) {
         if ( art ) art.draggable = false;
       }
       root?.remove();
+      paint = null;
       ({ root } = stage(effect));
       root.classList.add("tr-still");
       root.append(strip(effect, art));
@@ -169,11 +293,21 @@ export function still(frame) {
       return true;
     },
     /** Move or zoom the art without redrawing. Gives back where it ended up. */
-    arrange: where => root && art ? arrange(root, sizeOf(art), where) : null,
+    arrange(where) {
+      if ( paint ) {
+        if ( !paint.hasArt ) return null;
+        placed = paint.arrange(where);
+        paint.paint(paint.rest);
+        return placed;
+      }
+      return root && art ? arrange(root, sizeOf(art), where) : null;
+    },
     /** The art's window and the art in it, in the strip's own pixels, and how much smaller the preview is. */
     view() {
+      const scale = frame.clientWidth / frame.ownerDocument.defaultView.innerWidth;
+      if ( paint ) return paint.hasArt ? { element: paint.canvas, scale, ...placed.pixels } : null;
       const view = root?.querySelector(".tr-art");
-      return view ? { element: view, scale: frame.clientWidth / frame.ownerDocument.defaultView.innerWidth,
+      return view ? { element: view, scale,
         width: view.firstElementChild.offsetWidth, height: view.firstElementChild.offsetHeight } : null;
     }
   };
@@ -182,7 +316,7 @@ export function still(frame) {
 async function cutIn(effect) {
   const { root, stopped } = stage(effect);
   const art = await loadArt(effect.image);
-  root.style.setProperty("--tr-length", `${effect.length ?? 1.8}s`);
+  root.style.setProperty("--tr-length", `${effect.length ?? LENGTH}s`);
   if ( (effect.effect === "cleave") && !effect.gentle ) {
     const copy = art?.cloneNode(true);
     if ( copy ) copy.muted = true;
@@ -195,7 +329,7 @@ async function cutIn(effect) {
   document.body.append(root);
   arrange(root, sizeOf(art), effect);
   effect.onStart?.();
-  await Promise.race([wait((effect.length ?? 1.8) * 1000), stopped]);
+  await Promise.race([wait((effect.length ?? LENGTH) * 1000), stopped]);
   root.remove();
   return true;
 }
