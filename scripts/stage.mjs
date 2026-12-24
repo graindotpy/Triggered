@@ -118,8 +118,10 @@ function strip(effect, art) {
   const words = el("tr-words", s);
   el("tr-text", words).textContent = effect.text ?? "";
   el("tr-name", words).textContent = effect.name ?? "";
+  // On its own, the name is the big line.
+  if ( !effect.text ) words.classList.add("tr-name-only");
   // Long lines shrink to fit instead of running under the art.
-  words.style.setProperty("--tr-fit", Math.min(1, 11 / Math.max(1, (effect.text ?? "").length)));
+  words.style.setProperty("--tr-fit", Math.min(1, 11 / Math.max(1, (effect.text || effect.name).length)));
   return s;
 }
 

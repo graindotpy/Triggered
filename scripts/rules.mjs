@@ -96,7 +96,8 @@ export function normalizeTrigger(data, makeId = () => "") {
     effect,
     size: oneOf(size, sizesFor(effect), "medium"),
     text: text(data.text),
-    showText: data.showText !== false,
+    showWords: data.showWords !== false,
+    showName: data.showName !== false,
     color: color(data.color),
     image: text(data.image),
     // 2.0.1 had only an up-and-down slider, for which part of the art lined up with the strip.

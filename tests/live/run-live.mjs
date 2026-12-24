@@ -400,24 +400,29 @@ try {
   await page.evaluate(() => { for ( const a of foundry.applications.instances.values() ) if ( /^triggered/.test(a.id) ) a.close(); });
 
   phase = "no words";
-  await setTriggers([T({ id: "c", showText: false, text: "Hidden" })]);
+  await setTriggers([T({ id: "c", showWords: false, showName: false, text: "Hidden" })]);
   r = await rollOn(player, 20);
   check("a cut-in can play without words or a name", count(r) === "1,1" && r.every(x => !x.seen[0].text && !x.seen[0].name && /PaladinSword/.test(x.seen[0].art)), say(r));
+  await setTriggers([T({ id: "c", showWords: false }), T({ id: "f", when: "fumble", showName: false })]);
+  r = await rollOn(player, 20);
+  const only = [r[0].seen[0], (await rollOn(player, 1))[0].seen[0]];
+  check("or with just one of them", !only[0].text && only[0].name === "TR Lyra" && only[1].text === "Fumble!" && !only[1].name, say(only));
+  await setTriggers([T({ id: "c", showWords: false, showName: false, text: "Hidden" })]);
   await page.evaluate(MOD => new (game.settings.menus.get(`${MOD}.configureTriggers`).type)().render({ force: true }), MOD);
   await page.click('#triggered-list li:first-child [data-action="edit"]');
   await page.waitForSelector(".triggered-editor .tr-no-words .tr-art > *");
   const quiet = await shownFields();
   await page.screenshot({ path: join(SHOTS, "3d-editor-no-words.png") });
-  await page.check(".triggered-editor input[name=showText]");
+  await page.check(".triggered-editor input[name=showWords]");
   await page.waitForFunction(() => document.querySelector(".triggered-editor .tr-text")?.textContent === "Hidden", null, { timeout: 5000 }).catch(() => {});
   const loud = await shownFields();
   const wordsBack = await page.evaluate(() => document.querySelector(".triggered-editor .tr-text")?.textContent);
-  await page.uncheck(".triggered-editor input[name=showText]");
+  await page.uncheck(".triggered-editor input[name=showWords]");
   await page.click('.triggered-editor button[type="submit"]');
   await page.waitForFunction(() => !document.querySelector(".triggered-editor"));
   await page.waitForTimeout(400);
   saved = await page.evaluate(MOD => game.settings.get(MOD, "triggers"), MOD);
-  check("the editor's checkbox turns them off and on, and keeps the words", !quiet.includes("Words") && loud.includes("Words") && wordsBack === "Hidden" && saved[0].showText === false && saved[0].text === "Hidden", say({ quiet, loud, wordsBack, saved: saved[0] }));
+  check("the editor's checkboxes turn them off and on, and keep the words", quiet.includes("Show name") && !quiet.includes("Words") && loud.includes("Words") && wordsBack === "Hidden" && saved[0].showWords === false && saved[0].showName === false && saved[0].text === "Hidden", say({ quiet, loud, wordsBack, saved: saved[0] }));
   await page.evaluate(() => { for ( const a of foundry.applications.instances.values() ) if ( /^triggered/.test(a.id) ) a.close(); });
   await page.waitForFunction(() => !document.querySelector("#triggered-list"));
 

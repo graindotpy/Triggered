@@ -33,7 +33,7 @@
       "FrameHint": "A video with one flat colour around it and another where the character's art goes, such as green and blue.",
       "Cut": "Colour to remove", "CutHint": "Leave empty to find it: the colour in the corners.",
       "Fill": "Colour for the art", "FillHint": "Leave empty to find it: the biggest patch of another strong colour.",
-      "Size": "Size", "ShowText": "Show words and name", "Text": "Words", "Color": "Colour", "ColorHint": "Leave empty to use the player's own colour.",
+      "Size": "Size", "ShowWords": "Show words", "ShowName": "Show name", "Text": "Words", "Color": "Colour", "ColorHint": "Leave empty to use the player's own colour.",
       "Image": "Art", "ImageHint": "Leave empty to use the character's portrait.",
       "Zoom": "Art zoom", "ZoomHint": "1 just fills the space. Go higher to close in, down to just the eyes.",
       "PreviewLabel": "Preview of the cut-in. Arrow keys move the art, plus and minus zoom.",

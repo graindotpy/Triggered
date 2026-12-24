@@ -230,11 +230,13 @@ export class TriggerEditor extends HandlebarsApplicationMixin(ApplicationV2) {
   /** Show only the fields that matter for the chosen roll and effect. */
   #arrange(size = this.element.elements.size.value) {
     const form = this.element;
-    const { effect, when, value, showText } = this.#read();
+    const { effect, when, value, showWords } = this.#read();
     const kind = CUT_INS.includes(effect) ? "cutin" : effect;
     for ( const e of form.querySelectorAll("[data-for]") ) e.hidden = !e.dataset.for.split(" ").includes(kind);
     form.querySelector("[data-value]").hidden = when !== "value";
-    if ( !showText ) form.querySelector("[data-words]").hidden = true;
+    if ( !showWords ) form.querySelector("[data-words]").hidden = true;
+    // Rip has no name on it.
+    if ( effect === "rip" ) form.querySelector("[data-name]").hidden = true;
     const sizes = sizesFor(effect);
     form.elements.size.replaceChildren(...sizes.map(s => new Option(t(`Size.${cap(s)}`), s)));
     form.elements.size.value = sizes.includes(size) ? size : "medium";

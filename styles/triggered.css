@@ -101,6 +101,9 @@
   paint-order: stroke fill;
 }
 
+.triggered-stage .tr-name-only .tr-text { display: none; }
+.triggered-stage .tr-name-only .tr-name { font-size: min(calc(52cqh * var(--tr-fit)), calc(8cqw * var(--tr-fit))); font-weight: 700; -webkit-text-stroke-width: 0.09em; }
+
 /* Slash: the stroke is drawn from left to right, the words and the art meet in the middle, and it all wipes away. */
 .tr-slash .tr-shadow { animation: tr-wipe var(--tr-length) both; }
 .tr-slash .tr-band { animation: tr-wipe-band var(--tr-length) both; }
