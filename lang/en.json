@@ -35,7 +35,7 @@
       "Fill": "Colour for the art", "FillHint": "Leave empty to find it: the biggest patch of another strong colour.",
       "Size": "Size", "Scale": "Size (%)", "ScaleHint": "Cut-ins always cross the whole screen. A lower number makes them slimmer.", "ShowWords": "Show words", "ShowName": "Show name", "Text": "Words", "Color": "Colour", "ColorHint": "Leave empty to use the player's own colour.",
       "Image": "Art", "ImageHint": "Leave empty to use the character's portrait.",
-      "Zoom": "Art zoom", "ZoomHint": "1 just fills the space. Go higher to close in, down to just the eyes.",
+      "Zoom": "Art zoom", "ZoomHint": "1 just fills the space. Go higher to close in on just the eyes, or lower to show more of the picture.",
       "PreviewLabel": "Preview of the cut-in. Arrow keys move the art, plus and minus zoom.",
       "PreviewHint": "Drag the art to move it, scroll to zoom.", "Example": "Shown with {name}.",
       "Reset": "Reset art",

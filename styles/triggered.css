@@ -73,6 +73,8 @@
   border: none;
   object-fit: fill;
 }
+/* A blurred copy of art that's zoomed out, to fill the room around it. */
+.triggered-stage .tr-art > .tr-behind { inset: 0; z-index: -1; width: 100%; height: 100%; animation: none; }
 
 .triggered-stage .tr-words {
   position: absolute;
@@ -109,7 +111,7 @@
 .tr-slash .tr-shadow { animation: tr-wipe var(--tr-length) both; }
 .tr-slash .tr-band { animation: tr-wipe-band var(--tr-length) both; }
 .tr-slash .tr-streaks { animation: tr-drag var(--tr-length) linear both; }
-.tr-slash .tr-art > * { animation: tr-look var(--tr-length) cubic-bezier(0.1, 0.9, 0.3, 1) both; }
+.tr-slash .tr-art > :not(:where(.tr-behind)) { animation: tr-look var(--tr-length) cubic-bezier(0.1, 0.9, 0.3, 1) both; }
 .tr-slash .tr-words { animation: tr-slam var(--tr-length) both; }
 @keyframes tr-wipe {
   0% { clip-path: polygon(0 58%, 0 58%, 0 58%, 0 58%, 0 58%, 0 58%, 0 58%, 0 58%, 0 58%, 0 58%, 0 58%, 0 58%, 0 58%, 0 58%, 0 58%, 0 58%, 0 58%, 0 58%); animation-timing-function: cubic-bezier(0.1, 0.8, 0.2, 1); }

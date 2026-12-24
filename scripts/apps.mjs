@@ -1,5 +1,5 @@
 /** The GM's windows: the list of triggers, and the editor for one of them. */
-import { ANYONE, ART, CUT_INS, EFFECTS, MAX_ZOOM, MOD, PARTY, ROLLS, WHEN, WITH_ART, isFilePath, isVideo, normalizeTrigger, sizesFor } from "./rules.mjs";
+import { ANYONE, ART, CUT_INS, EFFECTS, MAX_ZOOM, MIN_ZOOM, MOD, PARTY, ROLLS, WHEN, WITH_ART, isFilePath, isVideo, normalizeTrigger, sizesFor } from "./rules.mjs";
 import { defaultText, getTriggers, look, play } from "./main.mjs";
 import { still } from "./stage.mjs";
 
@@ -175,7 +175,7 @@ export class TriggerEditor extends HandlebarsApplicationMixin(ApplicationV2) {
     const { artX, artY, zoom } = this.element.elements;
     artX.value = placed.artX.toFixed(2);
     artY.value = placed.artY.toFixed(2);
-    if ( Number(zoom.value) !== now.zoom ) zoom.value = now.zoom;
+    if ( Number(zoom.value) !== placed.zoom ) zoom.value = placed.zoom;
   }
 
   #where() {
@@ -192,7 +192,12 @@ export class TriggerEditor extends HandlebarsApplicationMixin(ApplicationV2) {
       const { artX, artY } = this.#where();
       this.#place({ artX: artX - (dx / view.width * 100), artY: artY - (dy / view.height * 100) });
     };
-    const zoom = by => this.#place({ zoom: Math.min(MAX_ZOOM, Math.max(1, Math.round(this.#where().zoom * by * 100) / 100)) });
+    const zoom = by => {
+      const now = Math.round(this.#where().zoom * 100);
+      // At least one step, which a tenth more or less isn't when it's zoomed far out.
+      const next = by > 1 ? Math.max(now + 1, Math.round(now * by)) : Math.min(now - 1, Math.round(now * by));
+      this.#place({ zoom: Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, next / 100)) });
+    };
     frame.addEventListener("pointerdown", event => {
       if ( event.button !== 0 || !this.#still.view() ) return;
       event.preventDefault();

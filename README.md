@@ -27,7 +27,7 @@ Version 1 (id `chat-trigger`) updates in place: the id is unchanged and its trig
 - `scripts/stage.mjs` draws cut-ins and clips as DOM elements over the page, one at a time with at most two waiting.
   Slash, Cleave, Topple and clips move by `styles/triggered.css`; the others are drawn. It needs no Foundry globals.
 - A cut-in's art is stored as the point of the picture at the middle of the strip (`artX`, `artY`, in percent) and
-  `zoom` (1 just fills the strip). `placeArt` in `rules.mjs` turns that into a position on each screen, so the framing
+  `zoom` (1 just fills the strip, less shows more of the picture). `placeArt` in `rules.mjs` turns that into a position on each screen, so the framing
   holds whatever the screen's shape. The editor's preview is the same strip, held still and scaled down.
 - `scripts/rip.mjs` draws the Rip cut-in on a canvas, fifteen drawings a second, from seeded random numbers.
 - `scripts/frame.mjs` plays a green-screen video as a frame for the art. It fetches the file once, takes 16 small samples
