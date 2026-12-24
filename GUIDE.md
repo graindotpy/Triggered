@@ -46,6 +46,7 @@ Every effect can also play a sound and run a macro.
 For a cut-in you can choose:
 
 - **Size.** Small, medium or large. None of them fills the screen, so the map stays in view.
+- **Show words and name.** Turn it off for a cut-in with only the art.
 - **Words.** Left empty, it says "Critical!", "Fumble!" or the number rolled.
 - **Colour.** Left empty, it's the player's own colour.
 - **Art.** Left empty, it's the portrait from the character's sheet. A picture of the head and shoulders works best.

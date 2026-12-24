@@ -125,8 +125,8 @@ export function look(trigger, { actor = null, token = null, natural = null, user
   const player = game.users.find(u => !u.isGM && u.character && u.character.id === actor?.id) ?? user;
   return {
     effect: trigger.effect, size: trigger.size, artX: trigger.artX, artY: trigger.artY, zoom: trigger.zoom,
-    text: trigger.text || defaultText(trigger, natural),
-    name: name || token?.document?.name || actor?.name || "",
+    text: trigger.showText ? trigger.text || defaultText(trigger, natural) : "",
+    name: trigger.showText ? name || token?.document?.name || actor?.name || "" : "",
     color: trigger.color || String(player?.color?.css ?? player?.color ?? ""),
     image: trigger.image || actor?.img,
     clip: trigger.clip, cut: trigger.cut, fill: trigger.fill

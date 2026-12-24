@@ -65,6 +65,10 @@
       <div class="form-fields"><select name="size" id="{{trigger.id}}-size"></select></div>
     </div>
     <div class="form-group" data-for="cutin">
+      <label for="{{trigger.id}}-showText">{{localize "TRIGGERED.Editor.ShowText"}}</label>
+      <div class="form-fields"><input type="checkbox" name="showText" id="{{trigger.id}}-showText" {{checked trigger.showText}}></div>
+    </div>
+    <div class="form-group" data-for="cutin" data-words>
       <label for="{{trigger.id}}-text">{{localize "TRIGGERED.Editor.Text"}}</label>
       <div class="form-fields"><input type="text" name="text" id="{{trigger.id}}-text" value="{{trigger.text}}" maxlength="40"></div>
     </div>

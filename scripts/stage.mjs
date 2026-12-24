@@ -113,6 +113,8 @@ function strip(effect, art) {
   el("tr-streaks", band);
   if ( art ) el("tr-art", band).append(art);
   else s.classList.add("tr-no-art");
+  // Without words, the art takes their room too.
+  if ( !effect.text && !effect.name ) { s.classList.add("tr-no-words"); return s; }
   const words = el("tr-words", s);
   el("tr-text", words).textContent = effect.text ?? "";
   el("tr-name", words).textContent = effect.name ?? "";

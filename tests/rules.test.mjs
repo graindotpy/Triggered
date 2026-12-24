@@ -44,6 +44,7 @@ test("bad values fall back", () => {
   assert.deepEqual([t.effect, t.size, t.value, t.volume, t.zoom, t.color, t.when, t.actorId],
     ["rip", "medium", 20, 0.8, 1, "", "critical", PARTY]);
   assert.equal(normalizeTrigger({ volume: 0 }).volume, 0);
+  assert.deepEqual([normalizeTrigger({}).showText, normalizeTrigger({ showText: false }).showText], [true, false]);
   assert.ok(!sizesFor("slash").includes("full"));
 });
 

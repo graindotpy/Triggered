@@ -85,6 +85,7 @@
   text-align: right;
   white-space: nowrap;
 }
+.triggered-stage .tr-no-words .tr-art { left: 9%; clip-path: polygon(4% 0, 100% 0, 96% 100%, 0 100%); }
 .triggered-stage .tr-no-art .tr-words { inset: 0 10%; align-items: center; }
 .triggered-stage .tr-text {
   font-size: min(calc(68cqh * var(--tr-fit)), calc(9.5cqw * var(--tr-fit)));
