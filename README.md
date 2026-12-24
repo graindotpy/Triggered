@@ -26,6 +26,9 @@ Version 1 (id `chat-trigger`) updates in place: the id is unchanged and its trig
   character's own triggers replace those for the party, which replace those for anyone.
 - `scripts/stage.mjs` draws cut-ins and clips as DOM elements over the page, one at a time with at most two waiting.
   All movement is in `styles/triggered.css`. It needs no Foundry globals.
+- A cut-in's art is stored as the point of the picture at the middle of the strip (`artX`, `artY`, in percent) and
+  `zoom` (1 just fills the strip). `placeArt` in `rules.mjs` turns that into a position on each screen, so the framing
+  holds whatever the screen's shape. The editor's preview is the same strip, held still and scaled down.
 - `scripts/apps.mjs` holds the two ApplicationV2 windows. `scripts/main.mjs` is the glue.
 - When Dice So Nice has marked the message as animating, the effect waits for `diceSoNiceRollComplete` (15 s at most).
 - An effect is skipped on a client where `message.visible` or `message.isContentVisible` is false.

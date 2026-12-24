@@ -2,7 +2,7 @@
  * Draws effects over the screen: the cut-in strips and full-screen clips. Only needs a page, no Foundry globals.
  * One effect shows at a time; a few more wait their turn.
  */
-import { CUT_INS, isVideo } from "./rules.mjs";
+import { ART, CUT_INS, isVideo, placeArt } from "./rules.mjs";
 
 /** Effects waiting beyond this are dropped, so a dozen rolls at once don't take over the screen. */
 const MAX_WAITING = 2;
@@ -23,7 +23,9 @@ let running = false;
  * @property {string} [name]     The character's name, under the words.
  * @property {string} [color]
  * @property {string} [image]    The cut-in's art.
- * @property {number} [focus]    How far down the art to look, 0 to 100.
+ * @property {number} [artX]     Where the art sits; see placeArt in rules.mjs.
+ * @property {number} [artY]
+ * @property {number} [zoom]
  * @property {string} [clip]     The file to play for "screen".
  * @property {number} [volume]   For a clip's own sound.
  * @property {number} [length]   Seconds a cut-in lasts.
@@ -92,37 +94,106 @@ async function loadArt(src) {
   return await Promise.race([loaded, wait(MAX_LOAD)]) ? art : null;
 }
 
+/** One painted strip, with the art and the words in it. */
+function strip(effect, art) {
+  const s = el("tr-strip");
+  el("tr-shadow", s);
+  const band = el("tr-band", s);
+  el("tr-streaks", band);
+  if ( art ) el("tr-art", band).append(art);
+  else s.classList.add("tr-no-art");
+  const words = el("tr-words", s);
+  el("tr-text", words).textContent = effect.text ?? "";
+  el("tr-name", words).textContent = effect.name ?? "";
+  // Long lines shrink to fit instead of running under the art.
+  words.style.setProperty("--tr-fit", Math.min(1, 11 / Math.max(1, (effect.text ?? "").length)));
+  return s;
+}
+
+/** Put the art in its place, in every strip on this stage. Only works once the stage is on the page. */
+function arrange(root, picture, { artX = ART.artX, artY = ART.artY, zoom = ART.zoom }) {
+  let placed = null;
+  for ( const view of root.querySelectorAll(".tr-art") ) {
+    placed = placeArt(picture, { width: view.clientWidth || 1, height: view.clientHeight || 1 }, { artX, artY, zoom });
+    for ( const side of ["left", "top", "width", "height"] ) view.firstElementChild.style[side] = `${placed[side]}%`;
+    // Slash moves and scales the art: around the point it looks at, and by the window's width, however far it's zoomed.
+    view.firstElementChild.style.transformOrigin = `${placed.artX}% ${placed.artY}%`;
+    view.firstElementChild.style.setProperty("--tr-wide", placed.width / 100);
+  }
+  return placed;
+}
+
+/** A picture's or video's own size. Some SVG files have none and count as square. */
+const sizeOf = art => ({ width: art?.videoWidth || art?.naturalWidth || 1, height: art?.videoHeight || art?.naturalHeight || 1 });
+
+/**
+ * A cut-in held still, for the editor. Fills whatever it's put in, as wide as the screen would be.
+ * @param {HTMLElement} frame
+ * @returns {{draw: (effect: Effect) => Promise<boolean>, arrange: (art: object) => object|null, view: () => object|null}}
+ */
+export function still(frame) {
+  let root = null, art = null, src = null, turn = 0;
+  const fit = () => {
+    const win = frame.ownerDocument.defaultView;
+    const scale = frame.clientWidth / win.innerWidth;
+    // The strip and its tilt, with a little room above and below.
+    const tall = root.querySelector(".tr-strip").offsetHeight + (win.innerWidth * 0.075);
+    frame.style.height = `${Math.round(tall * scale)}px`;
+    root.style.transform = `translate(-50%, -50%) scale(${scale})`;
+  };
+  // Follow the window when it's resized.
+  let width = 0;
+  new ResizeObserver(() => {
+    if ( !root || (frame.clientWidth === width) ) return;
+    width = frame.clientWidth;
+    fit();
+  }).observe(frame);
+  return {
+    /** Draw the cut-in anew. False if a later call overtook this one. */
+    async draw(effect) {
+      const mine = ++turn;
+      if ( effect.image !== src ) {
+        const loaded = await loadArt(effect.image);
+        if ( mine !== turn ) return false;
+        art = loaded;
+        src = effect.image;
+        if ( art ) art.draggable = false;
+      }
+      root?.remove();
+      ({ root } = stage(effect));
+      root.classList.add("tr-still");
+      root.append(strip(effect, art));
+      frame.append(root);
+      fit();
+      arrange(root, sizeOf(art), effect);
+      return true;
+    },
+    /** Move or zoom the art without redrawing. Gives back where it ended up. */
+    arrange: where => root && art ? arrange(root, sizeOf(art), where) : null,
+    /** The art's window and the art in it, in the strip's own pixels, and how much smaller the preview is. */
+    view() {
+      const view = root?.querySelector(".tr-art");
+      return view ? { element: view, scale: frame.clientWidth / frame.ownerDocument.defaultView.innerWidth,
+        width: view.firstElementChild.offsetWidth, height: view.firstElementChild.offsetHeight } : null;
+    }
+  };
+}
+
 async function cutIn(effect) {
   const { root, stopped } = stage(effect);
   const art = await loadArt(effect.image);
   root.style.setProperty("--tr-length", `${effect.length ?? 1.8}s`);
-  root.style.setProperty("--tr-focus", `${effect.focus ?? 25}%`);
-
-  const strip = () => {
-    const s = el("tr-strip");
-    el("tr-shadow", s);
-    const band = el("tr-band", s);
-    el("tr-streaks", band);
-    if ( art ) {
-      const copy = root.querySelector(".tr-art > *") ? art.cloneNode(true) : art;
-      copy.muted = true;
-      el("tr-art", band).append(copy);
-    }
-    else s.classList.add("tr-no-art");
-    const words = el("tr-words", s);
-    el("tr-text", words).textContent = effect.text ?? "";
-    el("tr-name", words).textContent = effect.name ?? "";
-    // Long lines shrink to fit instead of running under the art.
-    words.style.setProperty("--tr-fit", Math.min(1, 11 / Math.max(1, (effect.text ?? "").length)));
-    return s;
-  };
   if ( (effect.effect === "cleave") && !effect.gentle ) {
-    for ( const half of ["tr-upper", "tr-lower"] ) el(`tr-half ${half}`, root).append(strip());
+    const copy = art?.cloneNode(true);
+    if ( copy ) copy.muted = true;
+    el("tr-half tr-upper", root).append(strip(effect, art));
+    el("tr-half tr-lower", root).append(strip(effect, copy));
     el("tr-cut", root);
   }
-  else root.append(strip());
+  else root.append(strip(effect, art));
 
   document.body.append(root);
+  arrange(root, sizeOf(art), effect);
   effect.onStart?.();
   await Promise.race([wait((effect.length ?? 1.8) * 1000), stopped]);
   root.remove();

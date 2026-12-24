@@ -21,7 +21,7 @@ Turn it on in any world. It does nothing until you add a trigger. A good first o
 2. Click **Add trigger**.
 3. Choose **who rolls**: one character, any player's character, or anyone, monsters included.
 4. Choose **what they roll**: a critical hit, a fumble, or a number on the d20. In D&D you can also choose between attack rolls only and any d20 roll.
-5. Choose the **effect**, then click **Try it** to see it on your own screen.
+5. Choose the **effect**. For a cut-in, a preview at the top of the window shows the strip as it will look. Click **Try it** to see it move on your own screen.
 6. Click **Save trigger**.
 
 In the list you can try, edit, duplicate or delete each trigger, and use its checkbox to turn it off for a while.
@@ -46,7 +46,13 @@ For a cut-in you can choose:
 - **Size.** Small, medium or large. All three are strips, so the map stays in view.
 - **Words.** Left empty, it says "Critical!", "Fumble!" or the number rolled.
 - **Colour.** Left empty, it's the player's own colour.
-- **Art.** Left empty, it's the character's portrait. Slide **Show the art from** until the eyes are in the strip.
+- **Art.** Left empty, it's the portrait from the character's sheet. A picture of the head and shoulders works best.
+
+### Framing the art
+
+In the preview, **drag the art** to move it and **scroll** to zoom, so you can close in on just the eyes. The arrow keys and plus and minus do the same, and **Art zoom** below has a slider. **Reset art** puts it back.
+
+The framing belongs to the trigger. The one for any player's character uses the same framing for everybody, so when faces sit in different places, duplicate it and choose one character for each copy. The preview says whose art it's showing; select a token first to see that character's.
 
 A clip across the screen can also be shown at its own size, or fill the screen.
 

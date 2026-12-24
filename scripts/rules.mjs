@@ -16,6 +16,31 @@ export const CUT_INS = ["slash", "cleave", "topple"];
 export const EFFECTS = [...CUT_INS, "screen", "token", "none"];
 export const SIZES = ["small", "medium", "large", "full", "own"];
 
+/** How a cut-in's art sits until someone moves it: just filling the strip, at the upper middle of the picture. */
+export const ART = { artX: 50, artY: 32, zoom: 1 };
+export const MAX_ZOOM = 8;
+
+/**
+ * Where a picture goes in the strip's window, in percent of the window. It always covers the window.
+ * @param {{width: number, height: number}} picture
+ * @param {{width: number, height: number}} view   The window's size.
+ * @param {object} art
+ * @param {number} art.artX  The point of the picture at the middle of the window, in percent of the picture.
+ * @param {number} art.artY
+ * @param {number} art.zoom  1 just fills the window, 2 is twice as close.
+ * @returns {{left: number, top: number, width: number, height: number, artX: number, artY: number}}
+ *   artX and artY come back as they ended up, after stopping at the picture's edges.
+ */
+export function placeArt(picture, view, { artX, artY, zoom }) {
+  const scale = Math.max(view.width / (picture.width || 1), view.height / (picture.height || 1)) * Math.max(1, zoom);
+  const axis = (size, room, point) => {
+    const start = Math.min(0, Math.max(room - size, (room / 2) - (size * point / 100)));
+    return { start: start / room * 100, size: size / room * 100, point: ((room / 2) - start) / size * 100 };
+  };
+  const x = axis((picture.width || 1) * scale, view.width, artX), y = axis((picture.height || 1) * scale, view.height, artY);
+  return { left: x.start, top: y.start, width: x.size, height: y.size, artX: x.point, artY: y.point };
+}
+
 /** The sizes that make sense for an effect. */
 export function sizesFor(effect) {
   if ( effect === "screen" ) return SIZES;
@@ -69,7 +94,10 @@ export function normalizeTrigger(data, makeId = () => "") {
     text: text(data.text),
     color: /^#[0-9a-f]{6}$/i.test(text(data.color)) ? text(data.color).toLowerCase() : "",
     image: text(data.image),
-    focus: number(data.focus, 0, 100, 25),
+    // 2.0.1 had only an up-and-down slider, for which part of the art lined up with the strip.
+    artX: number(data.artX, 0, 100, ART.artX),
+    artY: number(data.artY, 0, 100, data.focus === undefined ? ART.artY : 14.5 + (number(data.focus, 0, 100, 25) * 0.71)),
+    zoom: number(data.zoom, 1, MAX_ZOOM, ART.zoom),
     clip: text(clip),
     sound: text(data.sound),
     volume: number(data.volume, 0, 1, 0.8),

@@ -109,19 +109,26 @@ export async function play(data, { actor = null, token = null, natural = null, u
   if ( trigger.effect === "none" ) { onStart(); return true; }
   if ( trigger.effect === "token" ) { onStart(); return playOnToken(trigger, token); }
 
-  const player = game.users.find(u => !u.isGM && u.character && u.character.id === actor?.id) ?? user;
   const clip = trigger.effect === "screen" ? clipFile(trigger.clip) : null;
   if ( trigger.effect === "screen" && !clip ) { onStart(); return false; }
   return stage.show({
-    effect: trigger.effect, size: trigger.size, clip, onStart, focus: trigger.focus,
-    text: trigger.text || defaultText(trigger, natural),
-    name: name || token?.document?.name || actor?.name || "",
-    color: trigger.color || String(player?.color?.css ?? player?.color ?? ""),
-    image: trigger.image || actor?.img,
+    ...look(trigger, { actor, token, natural, user, name }), clip, onStart,
     volume: trigger.volume * game.settings.get("core", "globalInterfaceVolume"),
     length: game.settings.get(MOD, "length"),
     gentle: show === "gentle" || game.settings.get("core", "photosensitiveMode") || matchMedia("(prefers-reduced-motion: reduce)").matches
   });
+}
+
+/** What a cut-in looks like for someone, for the stage to draw. */
+export function look(trigger, { actor = null, token = null, natural = null, user = game.user, name = "" } = {}) {
+  const player = game.users.find(u => !u.isGM && u.character && u.character.id === actor?.id) ?? user;
+  return {
+    effect: trigger.effect, size: trigger.size, artX: trigger.artX, artY: trigger.artY, zoom: trigger.zoom,
+    text: trigger.text || defaultText(trigger, natural),
+    name: name || token?.document?.name || actor?.name || "",
+    color: trigger.color || String(player?.color?.css ?? player?.color ?? ""),
+    image: trigger.image || actor?.img
+  };
 }
 
 /** The words on a cut-in that has none of its own. */

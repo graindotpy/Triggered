@@ -64,12 +64,13 @@
   clip-path: polygon(9% 0, 100% 0, 91% 100%, 0 100%);
   background: color-mix(in oklab, var(--tr-color), var(--tr-ink) 72%);
 }
+/* Placed by the script, from how the art was arranged in the editor. */
 .triggered-stage .tr-art > * {
-  width: 100%;
-  height: 100%;
+  position: absolute;
+  max-width: none;
+  max-height: none;
   border: none;
-  object-fit: cover;
-  object-position: 50% var(--tr-focus);
+  object-fit: fill;
 }
 
 .triggered-stage .tr-words {
@@ -117,9 +118,9 @@
 }
 @keyframes tr-drag { from { translate: -14% 0; } to { translate: 14% 0; } }
 @keyframes tr-look {
-  0%, 6% { translate: 45% 0; scale: 1.25; }
-  28% { translate: 0.8% 0; scale: 1.06; animation-timing-function: linear; }
-  84%, 100% { translate: -0.8% 0; scale: 1.02; }
+  0%, 6% { translate: calc(45% / var(--tr-wide, 1)) 0; scale: 1.25; }
+  28% { translate: 0; scale: 1.05; animation-timing-function: linear; }
+  84%, 100% { translate: 0; scale: 1; }
 }
 @keyframes tr-slam {
   0%, 10% { translate: -60vw 0; opacity: 0; animation-timing-function: cubic-bezier(0.1, 0.9, 0.3, 1); }
@@ -230,5 +231,26 @@
 .triggered-editor [hidden] { display: none !important; }
 /* On a short screen the fields scroll and the buttons stay in reach. */
 .triggered-editor .window-content { overflow: hidden; }
-.triggered-editor .window-content > :first-child { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
-.triggered-editor .window-content > footer { flex: none; }
+.triggered-editor .window-content > :is(.tr-preview, footer) { flex: none; }
+.triggered-editor .window-content > [data-application-part="form"] { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
+
+/* The preview: a strip as wide as the screen, shrunk to fit the window. */
+.triggered-editor .tr-frame {
+  position: relative;
+  overflow: hidden;
+  border-radius: 4px;
+  background: repeating-conic-gradient(#0000 0 25%, #0002 0 50%) 0 0 / 48px 48px, #6b7560;
+  cursor: grab;
+  touch-action: none;
+}
+.triggered-editor .tr-frame:active { cursor: grabbing; }
+.triggered-editor .tr-frame:focus-visible { outline: 2px solid var(--color-border-highlight, #ff6400); outline-offset: 2px; }
+.triggered-editor .tr-artless .tr-frame { cursor: default; }
+.triggered-editor .tr-artless :is(.tr-how, button) { display: none; }
+.triggered-editor .tr-preview-row { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.4rem; }
+.triggered-editor .tr-preview-row p { flex: 1; margin: 0; }
+.triggered-editor .tr-preview-row button { flex: none; width: auto; }
+.triggered-stage.tr-still { position: absolute; inset: 50% auto auto 50%; width: 100vw; height: 100vh; z-index: 0; }
+.triggered-stage.tr-still, .triggered-stage.tr-still * { animation: none; }
+/* Topple hangs level before it swings. */
+.triggered-stage.tr-still.tr-topple .tr-strip { rotate: 0deg; }
