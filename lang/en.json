@@ -33,7 +33,7 @@
       "Size": "Size", "Text": "Words", "Color": "Colour", "ColorHint": "Leave empty to use the player's own colour.",
       "Image": "Art", "ImageHint": "Leave empty to use the character's portrait.",
       "Focus": "Show the art from", "FocusHint": "0 shows the top of the picture, 100 the bottom. Slide it until the eyes are in the strip.",
-      "Sound": "Sound", "Volume": "Volume", "Macro": "Macro", "NoMacro": "None", "MacroHint": "Runs once, on the GM's computer.",
+      "Sound": "Sound", "Volume": "Volume", "Macro": "Macro", "NoMacro": "None", "MacroHint": "Runs once: on the GM's computer, or on the roller's when no GM is on.",
       "Try": "Try it", "Save": "Save trigger"
     },
     "Warn": {

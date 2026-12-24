@@ -56,7 +56,7 @@ A clip across the screen can also be shown at its own size, or fill the screen.
 - With Dice So Nice, the effect waits until the dice have landed.
 - Several effects at once play one after another. In a big burst of rolls, the extra ones are skipped.
 - Effects never block the mouse, so nobody has to wait for them.
-- Macros run once, on the GM's computer.
+- Macros run once: on the GM's computer, or on the roller's when no GM is on.
 
 ## Coming from the old version
 

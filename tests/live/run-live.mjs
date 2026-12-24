@@ -147,7 +147,7 @@ try {
   const ids = await page.evaluate(async PLAYER => {
     const user = await User.create({ name: PLAYER, role: CONST.USER_ROLES.PLAYER, color: "#2f7d8c" });
     const make = (name, type, extra) => Actor.create({ name, type, ...extra, items: [{ name: "Longsword", type: "weapon",
-      system: { type: { value: "martialM" }, damage: { base: { number: 1, denomination: 8, types: ["slashing"] } } } }] });
+      system: { activities: { dnd5eactivity000: { _id: "dnd5eactivity000", type: "attack" } }, type: { value: "martialM" }, damage: { base: { number: 1, denomination: 8, types: ["slashing"] } } } }] });
     const hero = await make("TR Lyra", "character", { img: "systems/dnd5e/tokens/heroes/PaladinSword.webp", ownership: { [user.id]: 3 } });
     const ally = await make("TR Borin", "character", { img: "systems/dnd5e/tokens/heroes/ClericDragonborn.webp", ownership: { [user.id]: 3 } });
     const goblin = await make("TR Goblin", "npc", { img: "systems/dnd5e/tokens/humanoid/Goblin.webp" });
@@ -317,6 +317,11 @@ try {
   check("and a cut-in's fields for a cut-in", cutFields.includes("Colour") && cutFields.includes("Words") && !cutFields.includes("Clip") && !cutFields.includes("Number"), say(cutFields));
   await page.fill(".triggered-editor input[name=text]", "Smite!");
   await page.screenshot({ path: join(SHOTS, "3-editor-cut-in.png") });
+  const saveButton = await page.$eval('.triggered-editor button[type="submit"]', e => {
+    const r = e.getBoundingClientRect(), at = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+    return { bottom: r.bottom, screen: innerHeight, onTop: e.contains(at) };
+  });
+  check("the editor's buttons are in view without scrolling", saveButton.onTop && saveButton.bottom <= saveButton.screen, say(saveButton));
   await reset();
   await page.click('.triggered-editor [data-action="try"]');
   await page.waitForTimeout(500);
@@ -359,7 +364,10 @@ try {
   } else console.log("SKIP  a clip on the token (no Sequencer here)");
 
   phase = "pictures";
-  await page.evaluate(() => { for ( const a of Object.values(ui.windows) ) a.close(); ui.notifications.clear(); });
+  await page.evaluate(() => ui.notifications.clear());
+  await page.mouse.move(700, 850);
+  await page.waitForFunction(() => !document.querySelector("#triggered-list, .triggered-editor"));
+  await page.waitForTimeout(500);
   for ( const [name, effect, at, extra] of [["4-slash", "slash", 0.5, {}], ["5-cleave", "cleave", 0.62, { text: "Natural 20" }], ["6-topple", "topple", 0.64, { when: "fumble" }],
     ["7-small", "slash", 0.5, { size: "small" }], ["8-large", "slash", 0.5, { size: "large" }], ["9-long-words", "slash", 0.5, { text: "Vengeance of the Dawn" }]] ) {
     await reset();

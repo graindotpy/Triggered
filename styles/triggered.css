@@ -4,7 +4,7 @@
   --tr-color: #b8862b;
   --tr-ink: #1c1522;
   --tr-pale: #fbf4e4;
-  --tr-h: 24vh;
+  --tr-h: 18vh;
   --tr-length: 1.8s;
   /* The edges of a blade stroke: pointed where it starts, torn where it ends. */
   --tr-stroke: polygon(0 58%, 7% 22%, 19% 9%, 46% 4%, 71% 0, 90% 3%, 97% 0, 94.5% 17%, 100% 26%, 95.5% 41%, 98.5% 55%, 93% 66%, 96% 82%, 90% 90%, 66% 94%, 38% 100%, 16% 93%, 6% 80%);
@@ -18,8 +18,8 @@
   align-items: center;
   justify-items: center;
 }
-.triggered-stage.tr-size-small { --tr-h: 16vh; }
-.triggered-stage.tr-size-large { --tr-h: 36vh; }
+.triggered-stage.tr-size-small { --tr-h: 12vh; }
+.triggered-stage.tr-size-large { --tr-h: 29vh; }
 
 .triggered-stage .tr-strip {
   position: relative;
@@ -228,4 +228,7 @@
 .triggered-list .tr-empty { margin: 1rem 0; text-align: center; }
 
 .triggered-editor [hidden] { display: none !important; }
-.triggered-editor .window-content { overflow-y: auto; }
+/* On a short screen the fields scroll and the buttons stay in reach. */
+.triggered-editor .window-content { overflow: hidden; }
+.triggered-editor .window-content > :first-child { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
+.triggered-editor .window-content > footer { flex: none; }
