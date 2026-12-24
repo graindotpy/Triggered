@@ -2,7 +2,7 @@
   "id": "chat-trigger",
   "title": "[Grainserver] Triggered",
   "description": "Flashes a character's cut-in, a video, a sound or a macro across the table when they roll a critical hit, a fumble or any d20 number you choose.",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "authors": [{ "name": "graindotpy" }],
   "compatibility": { "minimum": "13", "verified": "14.371", "maximum": "14" },
   "relationships": {

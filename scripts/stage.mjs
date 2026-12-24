@@ -25,6 +25,7 @@ let running = false;
  * @typedef {object} Effect
  * @property {string} effect     "rip", "slash", "cleave", "topple", "frame" or "screen".
  * @property {string} size
+ * @property {number} [scale]    Percent of that size.
  * @property {string} [text]     The big words of a cut-in.
  * @property {string} [name]     The character's name, under the words.
  * @property {string} [color]
@@ -83,6 +84,10 @@ const el = (className, parent) => {
 function stage(effect) {
   const root = el(`triggered-stage tr-${effect.effect === "frame" ? "own" : effect.effect} tr-size-${effect.size}`);
   root.classList.toggle("tr-gentle", !!effect.gentle);
+  const scale = (effect.scale ?? 100) / 100;
+  root.style.setProperty("--tr-scale", scale);
+  // Animations made to run off the sides of the screen would stop dead at a smaller size.
+  root.classList.toggle("tr-soft", (effect.effect === "frame") && ((effect.size !== "full") || (scale < 1)));
   root.setAttribute("aria-hidden", "true");
   if ( effect.color ) root.style.setProperty("--tr-color", effect.color);
   const stopped = new Promise(r => root.addEventListener("triggered-stop", r, { once: true }));
@@ -113,11 +118,15 @@ function strip(effect, art) {
   el("tr-streaks", band);
   if ( art ) el("tr-art", band).append(art);
   else s.classList.add("tr-no-art");
+  // Without words, the art takes their room too.
+  if ( !effect.text && !effect.name ) { s.classList.add("tr-no-words"); return s; }
   const words = el("tr-words", s);
   el("tr-text", words).textContent = effect.text ?? "";
   el("tr-name", words).textContent = effect.name ?? "";
+  // On its own, the name is the big line.
+  if ( !effect.text ) words.classList.add("tr-name-only");
   // Long lines shrink to fit instead of running under the art.
-  words.style.setProperty("--tr-fit", Math.min(1, 11 / Math.max(1, (effect.text ?? "").length)));
+  words.style.setProperty("--tr-fit", Math.min(1, 11 / Math.max(1, (effect.text || effect.name).length)));
   return s;
 }
 
@@ -137,22 +146,32 @@ function arrange(root, picture, { artX = ART.artX, artY = ART.artY, zoom = ART.z
 /** A picture's or video's own size. Some SVG files have none and count as square. */
 const sizeOf = art => ({ width: art?.videoWidth || art?.naturalWidth || 1, height: art?.videoHeight || art?.naturalHeight || 1 });
 
-/**
- * An effect drawn on a canvas, ready to be put on a stage. Null if its animation can't be played.
- * @param {Effect} effect
- * @returns {Promise<{canvas: HTMLCanvasElement, rest: number, video: HTMLVideoElement|null, length: number,
- *   hasArt: boolean, arrange: (art: object) => object, paint: (time: number) => void}|null>}
- *   `rest`: the moment to show when it's held still. `arrange` also sizes the canvas, so it has to be on the page.
- */
-async function painter(effect) {
+/** What a drawn effect needs before it can start. Null if its animation can't be played. */
+async function loadFiles(effect) {
   const own = effect.effect === "frame";
   let frame = null;
   if ( own ) {
+    if ( !effect.clip ) return null;
     try { frame = await loadFrame(effect.clip, effect); }
     catch (e) { console.warn(`Triggered | ${e.message}`); return null; }
   }
   const [art, video] = await Promise.all([loadArt(effect.image, { readable: own }), frame?.video(frame.at)]);
-  if ( own && !video ) return null;
+  return own && !video ? null : { frame, art, video };
+}
+
+/**
+ * An effect drawn on a canvas, ready to be put on a stage. Null if its animation can't be played.
+ * @param {Effect} effect
+ * @param {Promise<object|null>} [files]  From loadFiles, to use them again.
+ * @returns {Promise<{canvas: HTMLCanvasElement, rest: number, video: HTMLVideoElement|null, length: number,
+ *   hasArt: boolean, arrange: (art: object) => object, paint: (time: number) => void}|null>}
+ *   `rest`: the moment to show when it's held still. `arrange` also sizes the canvas, so it has to be on the page.
+ */
+async function painter(effect, files = loadFiles(effect)) {
+  const own = effect.effect === "frame";
+  const loaded = await files;
+  if ( !loaded ) return null;
+  const { frame, art, video } = loaded;
   const canvas = document.createElement("canvas"), g = canvas.getContext("2d");
   canvas.className = "tr-canvas";
   const length = own ? frame.length : effect.length ?? LENGTH;
@@ -184,7 +203,6 @@ const fontFor = (canvas, text) => Promise.race([wait(1000),
 
 /** Play an effect that's drawn on a canvas. */
 async function painted(effect) {
-  if ( (effect.effect === "frame") && !effect.clip ) return false;
   const paint = await painter(effect);
   if ( !paint ) return false;
   const { root, stopped } = stage(effect);
@@ -237,13 +255,14 @@ async function painted(effect) {
  * @returns {{draw: (effect: Effect) => Promise<boolean>, arrange: (art: object) => object|null, view: () => object|null}}
  */
 export function still(frame) {
-  let root = null, art = null, src = null, turn = 0, paint = null, placed = null;
+  let root = null, art = null, src = null, turn = 0, paint = null, placed = null, files = null, filesFor = "", size = 1;
   const fit = () => {
     const win = frame.ownerDocument.defaultView;
     const scale = frame.clientWidth / win.innerWidth;
     // The strip and its tilt, with a little room above and below.
     const tall = paint ? paint.canvas.offsetHeight : root.querySelector(".tr-strip").offsetHeight + (win.innerWidth * 0.075);
-    frame.style.height = `${Math.round(tall * scale)}px`;
+    // A smaller effect leaves room around it, so it looks smaller, and the window doesn't move under the slider.
+    frame.style.height = `${Math.round(tall * scale / Math.min(1, size))}px`;
     root.style.transform = `translate(-50%, -50%) scale(${scale})`;
   };
   // Follow the window when it's resized.
@@ -258,19 +277,27 @@ export function still(frame) {
     async draw(effect) {
       const mine = ++turn;
       if ( PAINTED.includes(effect.effect) ) {
-        const made = effect.effect === "frame" && !effect.clip ? null : await painter(effect);
+        // The files stay for as long as they're the same, so words, colours and sizes can change quickly.
+        const needs = JSON.stringify([effect.effect, effect.image, ...(effect.effect === "frame" ? [effect.clip, effect.cut, effect.fill] : [])]);
+        if ( needs !== filesFor ) {
+          files?.then(old => old?.video?.removeAttribute("src"));
+          files = loadFiles(effect);
+          filesFor = needs;
+        }
+        const made = await painter(effect, files);
+        if ( made ) await fontFor(frame, effect.text);
         if ( mine !== turn ) return false;
         root?.remove();
         root = null;
         paint = made;
-        if ( !paint ) { frame.style.height = "0"; return true; }
+        // A file that couldn't be read is tried again next time.
+        if ( !paint ) { filesFor = ""; frame.style.height = "0"; return true; }
         ({ root } = stage(effect));
+        size = (effect.scale ?? 100) / 100;
         root.classList.add("tr-still");
         root.append(paint.canvas);
         frame.append(root);
         fit();
-        await fontFor(paint.canvas, effect.text);
-        if ( mine !== turn ) return false;
         placed = paint.arrange(effect);
         paint.paint(paint.rest);
         return true;
@@ -285,6 +312,7 @@ export function still(frame) {
       root?.remove();
       paint = null;
       ({ root } = stage(effect));
+      size = (effect.scale ?? 100) / 100;
       root.classList.add("tr-still");
       root.append(strip(effect, art));
       frame.append(root);

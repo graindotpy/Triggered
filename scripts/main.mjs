@@ -124,9 +124,9 @@ export async function play(data, { actor = null, token = null, natural = null, u
 export function look(trigger, { actor = null, token = null, natural = null, user = game.user, name = "" } = {}) {
   const player = game.users.find(u => !u.isGM && u.character && u.character.id === actor?.id) ?? user;
   return {
-    effect: trigger.effect, size: trigger.size, artX: trigger.artX, artY: trigger.artY, zoom: trigger.zoom,
-    text: trigger.text || defaultText(trigger, natural),
-    name: name || token?.document?.name || actor?.name || "",
+    effect: trigger.effect, size: trigger.size, scale: trigger.scale, artX: trigger.artX, artY: trigger.artY, zoom: trigger.zoom,
+    text: trigger.showWords ? trigger.text || defaultText(trigger, natural) : "",
+    name: trigger.showName ? name || token?.document?.name || actor?.name || "" : "",
     color: trigger.color || String(player?.color?.css ?? player?.color ?? ""),
     image: trigger.image || actor?.img,
     clip: trigger.clip, cut: trigger.cut, fill: trigger.fill
@@ -159,7 +159,8 @@ function playOnToken(trigger, token) {
   // locally(): each client plays its own copy. Without it, every client would play it for every other.
   const effect = new globalThis.Sequence({ moduleName: "Triggered" }).effect().file(trigger.clip).atLocation(token)
     .volume(trigger.volume).locally();
-  if ( TOKEN_SIZES[trigger.size] ) effect.scaleToObject(TOKEN_SIZES[trigger.size], { uniform: true });
+  if ( TOKEN_SIZES[trigger.size] ) effect.scaleToObject(TOKEN_SIZES[trigger.size] * trigger.scale / 100, { uniform: true });
+  else if ( trigger.scale !== 100 ) effect.scale(trigger.scale / 100);
   effect.play();
   return true;
 }

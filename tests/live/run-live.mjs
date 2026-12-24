@@ -399,6 +399,68 @@ try {
   check("a new trigger starts as any player's critical hit with Rip", saved.length === 1 && saved[0].actorId === "party" && saved[0].when === "critical" && saved[0].effect === "rip", say(saved));
   await page.evaluate(() => { for ( const a of foundry.applications.instances.values() ) if ( /^triggered/.test(a.id) ) a.close(); });
 
+  phase = "no words";
+  await setTriggers([T({ id: "c", showWords: false, showName: false, text: "Hidden" })]);
+  r = await rollOn(player, 20);
+  check("a cut-in can play without words or a name", count(r) === "1,1" && r.every(x => !x.seen[0].text && !x.seen[0].name && /PaladinSword/.test(x.seen[0].art)), say(r));
+  await setTriggers([T({ id: "c", showWords: false }), T({ id: "f", when: "fumble", showName: false })]);
+  r = await rollOn(player, 20);
+  const only = [r[0].seen[0], (await rollOn(player, 1))[0].seen[0]];
+  check("or with just one of them", !only[0].text && only[0].name === "TR Lyra" && only[1].text === "Fumble!" && !only[1].name, say(only));
+  await setTriggers([T({ id: "c", showWords: false, showName: false, text: "Hidden" })]);
+  await page.evaluate(MOD => new (game.settings.menus.get(`${MOD}.configureTriggers`).type)().render({ force: true }), MOD);
+  await page.click('#triggered-list li:first-child [data-action="edit"]');
+  await page.waitForSelector(".triggered-editor .tr-no-words .tr-art > *");
+  const quiet = await shownFields();
+  await page.screenshot({ path: join(SHOTS, "3d-editor-no-words.png") });
+  await page.check(".triggered-editor input[name=showWords]");
+  await page.waitForFunction(() => document.querySelector(".triggered-editor .tr-text")?.textContent === "Hidden", null, { timeout: 5000 }).catch(() => {});
+  const loud = await shownFields();
+  const wordsBack = await page.evaluate(() => document.querySelector(".triggered-editor .tr-text")?.textContent);
+  await page.uncheck(".triggered-editor input[name=showWords]");
+  await page.click('.triggered-editor button[type="submit"]');
+  await page.waitForFunction(() => !document.querySelector(".triggered-editor"));
+  await page.waitForTimeout(400);
+  saved = await page.evaluate(MOD => game.settings.get(MOD, "triggers"), MOD);
+  check("the editor's checkboxes turn them off and on, and keep the words", quiet.includes("Show name") && !quiet.includes("Words") && loud.includes("Words") && wordsBack === "Hidden" && saved[0].showWords === false && saved[0].showName === false && saved[0].text === "Hidden", say({ quiet, loud, wordsBack, saved: saved[0] }));
+  await page.evaluate(() => { for ( const a of foundry.applications.instances.values() ) if ( /^triggered/.test(a.id) ) a.close(); });
+  await page.waitForFunction(() => !document.querySelector("#triggered-list"));
+
+  phase = "size slider";
+  const heights = await page.evaluate(async MOD => {
+    const api = game.modules.get(MOD).api, out = {};
+    for ( const effect of ["rip", "slash"] ) for ( const scale of [100, 50] ) {
+      api.play({ effect, scale });
+      while ( !document.querySelector("body > .triggered-stage") ) await new Promise(r => setTimeout(r, 10));
+      out[`${effect}${scale}`] = document.querySelector("body > .triggered-stage :is(.tr-canvas, .tr-strip)").offsetHeight;
+      api.clear();
+      while ( document.querySelector("body > .triggered-stage") ) await new Promise(r => setTimeout(r, 10));
+    }
+    return out;
+  }, MOD);
+  check("half size is half as tall", Math.abs(heights.rip100 - (2 * heights.rip50)) < 3 && Math.abs(heights.slash100 - (2 * heights.slash50)) < 3 && heights.slash50 > 20, say(heights));
+  await setTriggers([T({ id: "c", effect: "rip" })]);
+  await page.evaluate(MOD => new (game.settings.menus.get(`${MOD}.configureTriggers`).type)().render({ force: true }), MOD);
+  await page.click('#triggered-list li:first-child [data-action="edit"]');
+  await page.waitForSelector(".triggered-editor .tr-canvas");
+  const preview = () => page.evaluate(() => document.querySelector(".triggered-editor .tr-canvas").offsetHeight);
+  const wholeSize = await preview();
+  // As while dragging: the slider's own input event, before the picker takes the value.
+  await page.$eval(".triggered-editor range-picker[name=scale] input[type=range]", e => { e.value = 50; e.dispatchEvent(new Event("input", { bubbles: true })); });
+  await page.waitForTimeout(500);
+  const dragging = await preview();
+  await page.$eval(".triggered-editor range-picker[name=scale] input[type=range]", e => e.dispatchEvent(new Event("change", { bubbles: true })));
+  await page.waitForTimeout(500);
+  const letGo = await preview();
+  await page.screenshot({ path: join(SHOTS, "3e-editor-half-size.png") });
+  await page.click('.triggered-editor button[type="submit"]');
+  await page.waitForFunction(() => !document.querySelector(".triggered-editor"));
+  await page.waitForTimeout(400);
+  saved = await page.evaluate(MOD => game.settings.get(MOD, "triggers"), MOD);
+  check("the slider resizes the preview while it's dragged, and is saved", Math.abs(wholeSize - (2 * dragging)) < 3 && dragging === letGo && saved[0].scale === 50, say({ wholeSize, dragging, letGo, scale: saved[0].scale }));
+  await page.evaluate(() => { for ( const a of foundry.applications.instances.values() ) if ( /^triggered/.test(a.id) ) a.close(); });
+  await page.waitForFunction(() => !document.querySelector("#triggered-list"));
+
   phase = "drawn effects";
   const GS = `modules/${MOD}/tests/live/green-screen.webm`;
   /** What's on the canvas of the effect showing now, at a few spots: red, green, blue and opacity. */
