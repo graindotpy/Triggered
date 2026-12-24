@@ -84,6 +84,8 @@ function describe(trigger) {
     img: actor?.img, icon: trigger.actorId === PARTY ? "fa-users" : trigger.actorId === ANYONE ? "fa-globe" : "fa-user-slash" };
 }
 
+const isZoom = event => !!event.target?.closest?.('[name="zoom"]');
+
 export class TriggerEditor extends HandlebarsApplicationMixin(ApplicationV2) {
   #trigger;
   /** The strip held still at the top of the window. */
@@ -140,7 +142,7 @@ export class TriggerEditor extends HandlebarsApplicationMixin(ApplicationV2) {
     this.#still = still(this.element.querySelector(".tr-frame"));
     this.#arrange(this.#trigger.size);
     // Words, colour and zoom show in the preview while they're being changed, not only afterwards.
-    this.element.addEventListener("input", () => this.#preview());
+    this.element.addEventListener("input", event => isZoom(event) ? this.#place({}) : this.#preview());
     this.#listen(this.element.querySelector(".tr-frame"));
   }
 
@@ -220,7 +222,9 @@ export class TriggerEditor extends HandlebarsApplicationMixin(ApplicationV2) {
 
   _onChangeForm(formConfig, event) {
     super._onChangeForm(formConfig, event);
-    this.#arrange();
+    // Zooming only moves the art. Drawing everything anew for each turn of the wheel would reload an animation's video.
+    if ( isZoom(event) ) this.#place({});
+    else this.#arrange();
   }
 
   /** Show only the fields that matter for the chosen roll and effect. */

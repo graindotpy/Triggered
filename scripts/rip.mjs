@@ -6,7 +6,7 @@
 /** Drawings a second. */
 const RATE = 15;
 /** The tear's middle line, from the left edge to the right, and half its height, as shares of the canvas's height. */
-const LEFT = 0.72, RIGHT = 0.36, HALF = 0.19;
+const LEFT = 0.63, RIGHT = 0.34, HALF = 0.19;
 const TEETH = 26;
 
 /** Repeatable random numbers from 0 to 1, so a drawing looks the same on every screen. */
@@ -63,7 +63,7 @@ export function outline({ open, from, to, leaving }, { seed, grow = 0, teeth = 0
     const [a, b, c, d] = [next(), next(), next(), next()];
     const size = teeth * Math.min(1, open + 0.15) * (1 + leaving);
     top.push([x + (0.016 * d), middle - half + ((a - 0.5) * size * 0.6)], [x + (0.03 * (0.5 + c)), middle - half - (b ** 4 * size * 2.4)]);
-    bottom.push([x + (0.012 * b), middle + half + ((c - 0.5) * size * 0.6)], [x - (0.022 * d), middle + half + (d ** 4 * size * 2.2)]);
+    bottom.push([x + (0.012 * b), middle + half + ((c - 0.5) * size * 0.6)], [x - (0.022 * d), middle + half + (d ** 4 * size * 1.7)]);
   }
   return [...top, ...bottom.reverse()];
 }

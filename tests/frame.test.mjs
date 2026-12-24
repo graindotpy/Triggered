@@ -76,3 +76,10 @@ test("Rip opens, holds and leaves in the time it's given", () => {
   assert.deepEqual(outline(held, { seed: 4 }), outline(held, { seed: 4 }), "the same drawing on every screen");
   assert.ok(outline(held, { seed: 4 }).flat().every(Number.isFinite));
 });
+
+test("Rip's edges stay on its canvas while it holds", () => {
+  const held = pose(0.35, 1.4);
+  for ( let seed = 1; seed < 200; seed++ ) for ( const [x, y] of outline(held, { seed, grow: 0.052, teeth: 0.07 }) ) {
+    if ( (x >= 0) && (x <= 1) ) assert.ok((y > 0) && (y + 0.012 < 1), `seed ${seed}: ${x}, ${y}`);
+  }
+});
