@@ -124,6 +124,13 @@ test("zoomed out, the whole picture can show, and move without leaving the strip
   assert.deepEqual(at({ artX: 25, artY: 50, zoom: 0.6 }), [35, -25, 60, 150, 25, 0.6]);
   // It stops shrinking once all of it shows.
   assert.deepEqual(at({ artX: 50, artY: 50, zoom: 0.1 }), [30, 0, 40, 100, 50, 0.4]);
+  // Exactly all of it, also when that isn't a round zoom, and again when the round one is read back.
+  for ( const zoom of [0.1, 0.25] ) {
+    const p = placeArt({ width: 400, height: 400 }, { width: 821, height: 200 }, { artX: 50, artY: 50, zoom });
+    assert.deepEqual([p.zoom, Math.round(p.top * 1000), Math.round(p.height * 1000)], [0.25, 0, 100000]);
+  }
+  // Nearly the strip's shape: 1 still fills it.
+  assert.ok(placeArt({ width: 500, height: 100.4 }, view, { artX: 50, artY: 50, zoom: 1 }).height >= 100.3);
   // It stays in the strip, and over its middle, so that the stored point is always one on the picture.
   assert.deepEqual(at({ artX: 0, artY: 50, zoom: 0.4 }), [50, 0, 40, 100, 0, 0.4]);
   assert.deepEqual(at({ artX: 100, artY: 50, zoom: 0.6 }), [0, -25, 60, 150, 83.33, 0.6]);

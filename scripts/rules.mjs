@@ -37,10 +37,10 @@ export const MIN_SCALE = 25, MAX_SCALE = 150;
  */
 export function placeArt(picture, view, { artX, artY, zoom }) {
   const across = view.width / (picture.width || 1), down = view.height / (picture.height || 1), cover = Math.max(across, down);
-  // Rounded up, so the zoom that's stored and shown is one that was reached.
-  const least = Math.min(1, Math.ceil(Math.min(across, down) / cover * 100) / 100);
+  // The least zoom is a round number to store and show, and stands for exactly the whole picture.
+  const whole = Math.min(across, down) / cover, least = Math.ceil(whole * 100) / 100;
   zoom = Math.max(least, zoom);
-  const scale = cover * zoom;
+  const scale = cover * ((zoom === least) && (least < 1) ? whole : zoom);
   const axis = (size, room, point) => {
     // A picture bigger than the window can't leave a gap; a smaller one can't stick out, or leave the window's middle.
     const from = Math.max(Math.min(0, room - size), (room / 2) - size), to = Math.min(Math.max(0, room - size), room / 2);
