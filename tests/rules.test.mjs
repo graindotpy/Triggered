@@ -42,7 +42,7 @@ test("a normalized trigger survives being normalized again", () => {
 test("bad values fall back", () => {
   const t = normalizeTrigger({ effect: "bang", size: "own", value: 99, volume: "", zoom: -5, color: "red", when: "x" });
   assert.deepEqual([t.effect, t.size, t.value, t.volume, t.zoom, t.color, t.when, t.actorId],
-    ["rip", "medium", 20, 0.8, 0.1, "", "critical", PARTY]);
+    ["rip", "medium", 20, 0.8, 0.01, "", "critical", PARTY]);
   assert.equal(normalizeTrigger({ volume: 0 }).volume, 0);
   assert.deepEqual([{}, { scale: 60 }, { scale: 3 }, { scale: "" }].map(t => normalizeTrigger(t).scale), [100, 60, 25, 100]);
   assert.deepEqual([normalizeTrigger({}), normalizeTrigger({ showWords: false }), normalizeTrigger({ showName: false })].map(t => [t.showWords, t.showName]),
@@ -129,6 +129,9 @@ test("zoomed out, the whole picture can show, and move without leaving the strip
     const p = placeArt({ width: 400, height: 400 }, { width: 821, height: 200 }, { artX: 50, artY: 50, zoom });
     assert.deepEqual([p.zoom, Math.round(p.top * 1000), Math.round(p.height * 1000)], [0.25, 0, 100000]);
   }
+  // A tall portrait in a small strip without words needs far less than that.
+  const tall = placeArt({ width: 400, height: 600 }, { width: 1887, height: 97 }, normalizeTrigger({ zoom: 0 }));
+  assert.deepEqual([tall.zoom, Math.round(tall.top * 1000), Math.round(tall.height * 1000)], [0.04, 0, 100000]);
   // Nearly the strip's shape: 1 still fills it.
   assert.ok(placeArt({ width: 500, height: 100.4 }, view, { artX: 50, artY: 50, zoom: 1 }).height >= 100.3);
   // It stays in the strip, and over its middle, so that the stored point is always one on the picture.

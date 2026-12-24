@@ -192,7 +192,12 @@ export class TriggerEditor extends HandlebarsApplicationMixin(ApplicationV2) {
       const { artX, artY } = this.#where();
       this.#place({ artX: artX - (dx / view.width * 100), artY: artY - (dy / view.height * 100) });
     };
-    const zoom = by => this.#place({ zoom: Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.round(this.#where().zoom * by * 100) / 100)) });
+    const zoom = by => {
+      const now = Math.round(this.#where().zoom * 100);
+      // At least one step, which a tenth more or less isn't when it's zoomed far out.
+      const next = by > 1 ? Math.max(now + 1, Math.round(now * by)) : Math.min(now - 1, Math.round(now * by));
+      this.#place({ zoom: Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, next / 100)) });
+    };
     frame.addEventListener("pointerdown", event => {
       if ( event.button !== 0 || !this.#still.view() ) return;
       event.preventDefault();

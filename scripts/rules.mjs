@@ -20,7 +20,8 @@ export const SIZES = ["small", "medium", "large", "full", "own"];
 
 /** How a cut-in's art sits until someone moves it: just filling the strip, at the upper middle of the picture. */
 export const ART = { artX: 50, artY: 32, zoom: 1 };
-export const MIN_ZOOM = 0.1, MAX_ZOOM = 8;
+/** The least is far below what any picture needs: placeArt stops where the whole picture shows. */
+export const MIN_ZOOM = 0.01, MAX_ZOOM = 8;
 export const MIN_SCALE = 25, MAX_SCALE = 150;
 
 /**
