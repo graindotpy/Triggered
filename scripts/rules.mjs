@@ -20,28 +20,35 @@ export const SIZES = ["small", "medium", "large", "full", "own"];
 
 /** How a cut-in's art sits until someone moves it: just filling the strip, at the upper middle of the picture. */
 export const ART = { artX: 50, artY: 32, zoom: 1 };
-export const MAX_ZOOM = 8;
+export const MIN_ZOOM = 0.1, MAX_ZOOM = 8;
 export const MIN_SCALE = 25, MAX_SCALE = 150;
 
 /**
- * Where a picture goes in the strip's window, in percent of the window. It always covers the window.
+ * Where a picture goes in the strip's window, in percent of the window. From zoom 1 up it covers the window. Below that
+ * it leaves room beside it (or above and below), until the whole picture shows.
  * @param {{width: number, height: number}} picture
  * @param {{width: number, height: number}} view   The window's size.
  * @param {object} art
  * @param {number} art.artX  The point of the picture at the middle of the window, in percent of the picture.
  * @param {number} art.artY
  * @param {number} art.zoom  1 just fills the window, 2 is twice as close.
- * @returns {{left: number, top: number, width: number, height: number, artX: number, artY: number}}
- *   artX and artY come back as they ended up, after stopping at the picture's edges.
+ * @returns {{left: number, top: number, width: number, height: number, artX: number, artY: number, zoom: number}}
+ *   artX, artY and zoom come back as they ended up, after stopping at the picture's edges or at the whole picture.
  */
 export function placeArt(picture, view, { artX, artY, zoom }) {
-  const scale = Math.max(view.width / (picture.width || 1), view.height / (picture.height || 1)) * Math.max(1, zoom);
+  const across = view.width / (picture.width || 1), down = view.height / (picture.height || 1), cover = Math.max(across, down);
+  // Rounded up, so the zoom that's stored and shown is one that was reached.
+  const least = Math.min(1, Math.ceil(Math.min(across, down) / cover * 100) / 100);
+  zoom = Math.max(least, zoom);
+  const scale = cover * zoom;
   const axis = (size, room, point) => {
-    const start = Math.min(0, Math.max(room - size, (room / 2) - (size * point / 100)));
+    // A picture bigger than the window can't leave a gap; a smaller one can't stick out, or leave the window's middle.
+    const from = Math.max(Math.min(0, room - size), (room / 2) - size), to = Math.min(Math.max(0, room - size), room / 2);
+    const start = Math.min(to, Math.max(from, (room / 2) - (size * point / 100)));
     return { start: start / room * 100, size: size / room * 100, point: ((room / 2) - start) / size * 100 };
   };
   const x = axis((picture.width || 1) * scale, view.width, artX), y = axis((picture.height || 1) * scale, view.height, artY);
-  return { left: x.start, top: y.start, width: x.size, height: y.size, artX: x.point, artY: y.point };
+  return { left: x.start, top: y.start, width: x.size, height: y.size, artX: x.point, artY: y.point, zoom };
 }
 
 /** The sizes that make sense for an effect. */
@@ -106,7 +113,7 @@ export function normalizeTrigger(data, makeId = () => "") {
     // 2.0.1 had only an up-and-down slider, for which part of the art lined up with the strip.
     artX: number(data.artX, 0, 100, ART.artX),
     artY: number(data.artY, 0, 100, data.focus === undefined ? ART.artY : 14.5 + (number(data.focus, 0, 100, 25) * 0.71)),
-    zoom: number(data.zoom, 1, MAX_ZOOM, ART.zoom),
+    zoom: number(data.zoom, MIN_ZOOM, MAX_ZOOM, ART.zoom),
     clip: text(clip),
     // A green-screen animation's colours: the one to remove, and the one to put the art in. Empty finds them.
     cut: color(data.cut),

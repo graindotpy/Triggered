@@ -68,7 +68,7 @@ The animation plays for its own length, up to 12 seconds, with its own sound, so
 
 ### Framing the art
 
-In the preview, **drag the art** to move it and **scroll** to zoom, so you can close in on just the eyes. The arrow keys and plus and minus do the same, and **Art zoom** below has a slider. **Reset art** puts it back.
+In the preview, **drag the art** to move it and **scroll** to zoom, so you can close in on just the eyes. Zoom out when a picture is cropped too tightly: it shrinks until all of it shows, and a blurred copy of it fills the space around it. The arrow keys and plus and minus do the same, and **Art zoom** below has a slider. **Reset art** puts it back.
 
 The framing belongs to the trigger. The one for any player's character uses the same framing for everybody, so when faces sit in different places, duplicate it and choose one character for each copy. The preview says whose art it's showing; select a token first to see that character's.
 

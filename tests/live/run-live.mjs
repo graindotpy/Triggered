@@ -355,6 +355,17 @@ try {
   await page.click('.triggered-editor [data-action="reset"]');
   const back = await art();
   check("Reset art puts it back", back.zoom === 1 && Math.abs(back.x - 50) < 0.1 && Math.abs(back.y - 32) < 0.1, say(back));
+  // Zoomed out, the whole picture fits, with a blurred copy around it.
+  await page.mouse.move(spot.x, spot.y);
+  for ( let n = 0; n < 30; n++ ) await page.mouse.wheel(0, 100);
+  await page.waitForTimeout(200);
+  const whole = await art();
+  const behind = await page.$eval(".triggered-editor .tr-art", e => ({ copies: e.querySelectorAll("canvas.tr-behind").length, mask: e.firstElementChild.style.maskImage }));
+  check("scrolling out shows the whole picture, over a blurred copy", whole.zoom < 0.9 && whole.left >= -0.01 && whole.top >= -0.01 && whole.left + whole.width <= 100.01
+    && whole.top + whole.height <= 100.01 && behind.copies === 1 && /gradient/.test(behind.mask), say({ whole, behind }));
+  await page.locator(".triggered-editor .tr-preview").screenshot({ path: join(SHOTS, "3f-editor-zoomed-out.png") }).catch(() => {});
+  await page.click('.triggered-editor [data-action="reset"]');
+  check("and back in, the copy is gone", (await art()).zoom === 1 && await page.$$eval(".triggered-editor .tr-behind", e => e.length) === 0);
   await page.mouse.move(spot.x, spot.y);
   for ( let n = 0; n < 10; n++ ) await page.mouse.wheel(0, -100);
   await page.mouse.down();

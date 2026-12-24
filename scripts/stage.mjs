@@ -130,6 +130,56 @@ function strip(effect, art) {
   return s;
 }
 
+/** How much of the art's own size fades out at an edge that shows, and how small the copy behind it is drawn, in pixels. */
+const FADE = 0.18, BLUR = 24;
+
+/** The art's edges that show inside its window, because it's zoomed out. Null if it fills the window. */
+function gaps({ left, top, width, height }) {
+  const at = [left > 0.05, left + width < 99.95, top > 0.05, top + height < 99.95];
+  return at.some(Boolean) ? { across: at[0] || at[1], first: at[0] || at[2], last: at[1] || at[3] } : null;
+}
+
+/** A blurred copy of the art that fills the window behind it: tiny, for the browser to smooth as it's stretched. */
+function backdrop(art, picture, view) {
+  const small = document.createElement("canvas"), g = small.getContext("2d");
+  small.width = BLUR;
+  small.height = Math.max(2, Math.round(BLUR * view.height / view.width));
+  const p = placeArt(picture, view, { artX: 50, artY: 50, zoom: 1 });
+  const x = small.width / 100, y = small.height / 100;
+  g.imageSmoothingQuality = "high";
+  g.drawImage(art, p.left * x, p.top * y, p.width * x, p.height * y);
+  return small;
+}
+
+/** Art that's zoomed out, with its edges fading into a blurred copy of itself. Null if it fills the window anyway. */
+function mounted(art, placed, view) {
+  const open = gaps(placed);
+  if ( !open ) return null;
+  const width = Math.max(1, Math.round(view.width)), height = Math.max(1, Math.round(view.height));
+  const canvas = () => Object.assign(document.createElement("canvas"), { width, height });
+  const front = canvas(), f = front.getContext("2d"), whole = canvas(), w = whole.getContext("2d");
+  const small = backdrop(art, sizeOf(art), view);
+  const [x, y, wide, tall] = [placed.left * width / 100, placed.top * height / 100, placed.width * width / 100, placed.height * height / 100];
+  return () => {
+    f.globalCompositeOperation = "source-over";
+    f.clearRect(0, 0, width, height);
+    f.drawImage(art, x, y, wide, tall);
+    const fade = open.across ? f.createLinearGradient(x, 0, x + wide, 0) : f.createLinearGradient(0, y, 0, y + tall);
+    if ( open.first ) fade.addColorStop(0, "#0000");
+    fade.addColorStop(open.first ? FADE : 0, "#000");
+    fade.addColorStop(open.last ? 1 - FADE : 1, "#000");
+    if ( open.last ) fade.addColorStop(1, "#0000");
+    f.globalCompositeOperation = "destination-in";
+    f.fillStyle = fade;
+    f.fillRect(0, 0, width, height);
+    w.clearRect(0, 0, width, height);
+    w.imageSmoothingQuality = "high";
+    w.drawImage(small, 0, 0, width, height);
+    w.drawImage(front, 0, 0);
+    return whole;
+  };
+}
+
 /** Put the art in its place, in every strip on this stage. Only works once the stage is on the page. */
 function arrange(root, picture, { artX = ART.artX, artY = ART.artY, zoom = ART.zoom }) {
   let placed = null;
@@ -139,6 +189,14 @@ function arrange(root, picture, { artX = ART.artX, artY = ART.artY, zoom = ART.z
     // Slash moves and scales the art: around the point it looks at, and by the window's width, however far it's zoomed.
     view.firstElementChild.style.transformOrigin = `${placed.artX}% ${placed.artY}%`;
     view.firstElementChild.style.setProperty("--tr-wide", placed.width / 100);
+    view.querySelector(".tr-behind")?.remove();
+    const open = gaps(placed);
+    view.firstElementChild.style.maskImage = !open ? "" : `linear-gradient(${open.across ? "90deg" : "180deg"}, ${
+      open.first ? `#0000, #000 ${FADE * 100}%` : "#000"}, ${open.last ? `#000 ${100 - (FADE * 100)}%, #0000` : "#000"})`;
+    if ( !open ) continue;
+    const behind = backdrop(view.firstElementChild, picture, { width: view.clientWidth || 1, height: view.clientHeight || 1 });
+    behind.className = "tr-behind";
+    view.append(behind);
   }
   return placed;
 }
@@ -177,7 +235,8 @@ async function painter(effect, files = loadFiles(effect)) {
   const length = own ? frame.length : effect.length ?? LENGTH;
   const area = own ? frame.area : RIP_VIEW;
   if ( own ) canvas.style.setProperty("--tr-shape", frame.width / frame.height);
-  let placed = null, font = "sans-serif", room = { width: 1, height: 1 };
+  const still = !(art instanceof HTMLVideoElement);
+  let placed = null, mount = null, drawn = null, font = "sans-serif", room = { width: 1, height: 1 };
   return {
     canvas, video, length, rest: own ? frame.at : length / 2, hasArt: !!art && (!own || !!frame.fill),
     arrange({ artX = ART.artX, artY = ART.artY, zoom = ART.zoom }) {
@@ -188,11 +247,16 @@ async function painter(effect, files = loadFiles(effect)) {
       font = getComputedStyle(canvas).fontFamily;
       room = { width: area.width * wide, height: area.height * tall };
       placed = placeArt(sizeOf(art), room, { artX, artY, zoom });
+      mount = art ? mounted(art, placed, { width: room.width * sharp, height: room.height * sharp }) : null;
+      drawn = null;
       return { ...placed, pixels: { width: placed.width * room.width / 100, height: placed.height * room.height / 100 } };
     },
     paint(time) {
-      if ( own ) drawFrame(g, frame, video, art, placed, effect.color);
-      else drawRip(g, time, { length, art, placed, color: effect.color || "#b8862b", text: effect.text ?? "", font });
+      // A picture is mounted once, a video for every drawing.
+      if ( mount && (!drawn || !still) ) drawn = mount();
+      const shown = drawn ?? art, where = drawn ? { left: 0, top: 0, width: 100, height: 100 } : placed;
+      if ( own ) drawFrame(g, frame, video, shown, where, effect.color);
+      else drawRip(g, time, { length, art: shown, placed: where, color: effect.color || "#b8862b", text: effect.text ?? "", font });
     }
   };
 }
