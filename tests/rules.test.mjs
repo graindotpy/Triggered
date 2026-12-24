@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { ANYONE, PARTY, isFilePath, isVideo, matchTriggers, naturalD20, normalizeTrigger, normalizeTriggers, rollOutcomes, sizesFor }
+import { ANYONE, PARTY, isFilePath, isVideo, matchTriggers, naturalD20, normalizeTrigger, normalizeTriggers, placeArt, rollOutcomes, sizesFor }
   from "../scripts/rules.mjs";
 
 const d20 = (...results) => ({ faces: 20, results: results.map(r => typeof r === "number" ? { result: r, active: true } : r) });
@@ -40,9 +40,9 @@ test("a normalized trigger survives being normalized again", () => {
 });
 
 test("bad values fall back", () => {
-  const t = normalizeTrigger({ effect: "bang", size: "own", value: 99, volume: "", focus: -5, color: "red", when: "x" });
-  assert.deepEqual([t.effect, t.size, t.value, t.volume, t.focus, t.color, t.when, t.actorId],
-    ["slash", "medium", 20, 0.8, 0, "", "critical", PARTY]);
+  const t = normalizeTrigger({ effect: "bang", size: "own", value: 99, volume: "", zoom: -5, color: "red", when: "x" });
+  assert.deepEqual([t.effect, t.size, t.value, t.volume, t.zoom, t.color, t.when, t.actorId],
+    ["rip", "medium", 20, 0.8, 1, "", "critical", PARTY]);
   assert.equal(normalizeTrigger({ volume: 0 }).volume, 0);
   assert.ok(!sizesFor("slash").includes("full"));
 });
@@ -96,4 +96,27 @@ test("a character's own trigger replaces the party's, which replaces anyone's", 
   assert.deepEqual(ids({ actorId: "a", party: true }, 12), []);
   list[2].enabled = false;
   assert.deepEqual(ids({ actorId: "a", party: true }, 20), ["party"]);
+});
+
+test("art fills the strip and stops at the picture's edges", () => {
+  const view = { width: 400, height: 100 }, square = { width: 1000, height: 1000 };
+  const fill = placeArt(square, view, { artX: 50, artY: 50, zoom: 1 });
+  assert.deepEqual([fill.left, fill.top, fill.width, fill.height], [0, -150, 100, 400]);
+  const top = placeArt(square, view, { artX: 0, artY: 0, zoom: 1 });
+  assert.deepEqual([top.left, top.top, top.artX, top.artY], [0, 0, 50, 12.5]);
+  const eyes = placeArt(square, view, { artX: 40, artY: 30, zoom: 4 });
+  assert.deepEqual([eyes.width, eyes.height, eyes.artX, eyes.artY], [400, 1600, 40, 30]);
+  assert.deepEqual([eyes.left, eyes.top].map(Math.round), [-110, -430]);
+  // A strip of another shape still looks at the same point.
+  const wide = placeArt(square, { width: 700, height: 100 }, { artX: 40, artY: 30, zoom: 4 });
+  assert.deepEqual([wide.artX, wide.artY].map(Math.round), [40, 30]);
+  for ( const p of [fill, top, eyes, wide] ) assert.ok(p.left <= 0 && p.top <= 0 && p.left + p.width >= 100 && p.top + p.height >= 100);
+});
+
+test("art lined up with 2.0.1's slider stays where it was", () => {
+  const view = { width: 350, height: 100 }, square = { width: 500, height: 500 };
+  for ( const focus of [0, 25, 100] ) {
+    const now = placeArt(square, view, normalizeTrigger({ focus }));
+    assert.ok(Math.abs(now.top - ((100 - now.height) * focus / 100)) < 3, `${focus}: ${now.top}`);
+  }
 });

@@ -17,8 +17,8 @@
     "Rolls": { "Attack": "Attack rolls only", "Any": "Any d20 roll", "AttackShort": "attack rolls", "AnyShort": "any d20 roll" },
     "Effect": {
       "CutIns": "Character cut-ins", "Others": "Other",
-      "Slash": "Slash cut-in", "Cleave": "Cleave cut-in", "Topple": "Topple cut-in",
-      "Screen": "Clip across the screen", "Token": "Clip on the token", "None": "Sound or macro only"
+      "Rip": "Rip cut-in", "Slash": "Slash cut-in", "Cleave": "Cleave cut-in", "Topple": "Topple cut-in",
+      "Frame": "Your own green-screen animation", "Screen": "Clip across the screen", "Token": "Clip on the token", "None": "Sound or macro only"
     },
     "Size": { "Small": "Small", "Medium": "Medium", "Large": "Large", "Full": "Fill the screen", "Own": "The clip's own size" },
     "List": {
@@ -30,9 +30,15 @@
       "Title": "Edit trigger", "When": "When this happens", "Do": "Do this", "Who": "Who rolls", "Roll": "They roll", "Value": "Number",
       "ValueHint": "The number showing on the die, before bonuses. With advantage or disadvantage, the die that counts.",
       "Rolls": "Which rolls", "Effect": "Effect", "Clip": "Clip", "ClipHint": "Needs the Sequencer module. You can also type a name from Sequencer's database.",
+      "FrameHint": "A video with one flat colour around it and another where the character's art goes, such as green and blue.",
+      "Cut": "Colour to remove", "CutHint": "Leave empty to find it: the colour in the corners.",
+      "Fill": "Colour for the art", "FillHint": "Leave empty to find it: the biggest patch of another strong colour.",
       "Size": "Size", "Text": "Words", "Color": "Colour", "ColorHint": "Leave empty to use the player's own colour.",
       "Image": "Art", "ImageHint": "Leave empty to use the character's portrait.",
-      "Focus": "Show the art from", "FocusHint": "0 shows the top of the picture, 100 the bottom. Slide it until the eyes are in the strip.",
+      "Zoom": "Art zoom", "ZoomHint": "1 just fills the space. Go higher to close in, down to just the eyes.",
+      "PreviewLabel": "Preview of the cut-in. Arrow keys move the art, plus and minus zoom.",
+      "PreviewHint": "Drag the art to move it, scroll to zoom.", "Example": "Shown with {name}.",
+      "Reset": "Reset art",
       "Sound": "Sound", "Volume": "Volume", "Macro": "Macro", "NoMacro": "None", "MacroHint": "Runs once: on the GM's computer, or on the roller's when no GM is on.",
       "Try": "Try it", "Save": "Save trigger"
     },

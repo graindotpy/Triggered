@@ -1,6 +1,7 @@
 /** The GM's windows: the list of triggers, and the editor for one of them. */
-import { ANYONE, CUT_INS, EFFECTS, MOD, PARTY, ROLLS, WHEN, normalizeTrigger, sizesFor } from "./rules.mjs";
-import { defaultText, getTriggers, play } from "./main.mjs";
+import { ANYONE, ART, CUT_INS, EFFECTS, MAX_ZOOM, MOD, PARTY, ROLLS, WHEN, WITH_ART, isFilePath, isVideo, normalizeTrigger, sizesFor } from "./rules.mjs";
+import { defaultText, getTriggers, look, play } from "./main.mjs";
+import { still } from "./stage.mjs";
 
 const { ApplicationV2, DialogV2, HandlebarsApplicationMixin } = foundry.applications.api;
 const t = (key, data) => data ? game.i18n.format(`TRIGGERED.${key}`, data) : game.i18n.localize(`TRIGGERED.${key}`);
@@ -16,10 +17,10 @@ function example(trigger) {
 
 function tryOut(trigger) {
   if ( game.settings.get(MOD, "show") === "off" ) return void ui.notifications.info(t("Warn.Off"));
-  if ( ["screen", "token"].includes(trigger.effect) && !trigger.clip ) return void ui.notifications.warn(t("Warn.NoClip"));
+  if ( ["frame", "screen", "token"].includes(trigger.effect) && !trigger.clip ) return void ui.notifications.warn(t("Warn.NoClip"));
   const who = example(trigger);
   if ( trigger.effect === "token" && !who.token ) return void ui.notifications.warn(t("Warn.NoToken"));
-  play(trigger, who).then(ok => { if ( !ok && trigger.effect === "screen" ) ui.notifications.warn(t("Warn.Clip")); });
+  play(trigger, who).then(ok => { if ( !ok && ["frame", "screen"].includes(trigger.effect) ) ui.notifications.warn(t("Warn.Clip")); });
 }
 
 export class TriggerList extends HandlebarsApplicationMixin(ApplicationV2) {
@@ -83,8 +84,12 @@ function describe(trigger) {
     img: actor?.img, icon: trigger.actorId === PARTY ? "fa-users" : trigger.actorId === ANYONE ? "fa-globe" : "fa-user-slash" };
 }
 
+const isZoom = event => !!event.target?.closest?.('[name="zoom"]');
+
 export class TriggerEditor extends HandlebarsApplicationMixin(ApplicationV2) {
   #trigger;
+  /** The strip held still at the top of the window. */
+  #still;
   constructor(trigger, options = {}) {
     super({ ...options, id: `triggered-editor-${trigger.id}` });
     this.#trigger = trigger;
@@ -94,12 +99,16 @@ export class TriggerEditor extends HandlebarsApplicationMixin(ApplicationV2) {
     tag: "form",
     classes: ["triggered-editor", "standard-form"],
     window: { title: "TRIGGERED.Editor.Title", icon: "fa-solid fa-bolt", contentClasses: ["standard-form"], resizable: true },
-    position: { width: 520, height: "auto" },
+    position: { width: 720, height: "auto" },
     form: { closeOnSubmit: true, handler: TriggerEditor.#onSubmit },
-    actions: { try: TriggerEditor.#onTry }
+    actions: {
+      try: TriggerEditor.#onTry,
+      reset: function() { this.#place(ART); }
+    }
   };
 
   static PARTS = {
+    preview: { template: `modules/${MOD}/templates/preview.hbs` },
     form: { template: `modules/${MOD}/templates/editor.hbs` },
     footer: { template: "templates/generic/form-footer.hbs" }
   };
@@ -130,12 +139,92 @@ export class TriggerEditor extends HandlebarsApplicationMixin(ApplicationV2) {
 
   _onRender(context, options) {
     super._onRender(context, options);
+    this.#still = still(this.element.querySelector(".tr-frame"));
     this.#arrange(this.#trigger.size);
+    // Words, colour and zoom show in the preview while they're being changed, not only afterwards.
+    this.element.addEventListener("input", event => isZoom(event) ? this.#place({}) : this.#preview());
+    this.#listen(this.element.querySelector(".tr-frame"));
+  }
+
+  /** Draw the strip as the form has it now. */
+  async #preview() {
+    const trigger = this.#read();
+    if ( !WITH_ART.includes(trigger.effect) ) return;
+    // A half-typed path isn't worth asking the server for.
+    if ( trigger.effect === "frame" && !(isFilePath(trigger.clip) && isVideo(trigger.clip)) ) trigger.clip = "";
+    const who = example(trigger);
+    const drawn = await this.#still.draw(look(trigger, who));
+    if ( !drawn || !this.element ) return;
+    const view = this.#still.view()?.element;
+    this.element.querySelector(".tr-preview").classList.toggle("tr-artless", !view);
+    this.element.querySelector(".tr-example").textContent = who.actor ? t("Editor.Example", { name: who.actor.name }) : "";
+    if ( this.rendered ) this.setPosition({ height: "auto" });
+  }
+
+  /** Move or zoom the art, in the preview and in the form. */
+  #place(change) {
+    const now = { ...this.#where(), ...change };
+    const placed = this.#still.arrange(now);
+    if ( !placed ) return;
+    const { artX, artY, zoom } = this.element.elements;
+    artX.value = placed.artX.toFixed(2);
+    artY.value = placed.artY.toFixed(2);
+    if ( Number(zoom.value) !== now.zoom ) zoom.value = now.zoom;
+  }
+
+  #where() {
+    const { artX, artY, zoom } = this.#read();
+    return { artX, artY, zoom };
+  }
+
+  /** Drag to move, scroll to zoom, and the arrow, plus and minus keys for the same. */
+  #listen(frame) {
+    let last = null;
+    const move = (dx, dy) => {
+      const view = this.#still.view();
+      if ( !view ) return;
+      const { artX, artY } = this.#where();
+      this.#place({ artX: artX - (dx / view.width * 100), artY: artY - (dy / view.height * 100) });
+    };
+    const zoom = by => this.#place({ zoom: Math.min(MAX_ZOOM, Math.max(1, Math.round(this.#where().zoom * by * 100) / 100)) });
+    frame.addEventListener("pointerdown", event => {
+      if ( event.button !== 0 || !this.#still.view() ) return;
+      event.preventDefault();
+      frame.focus();
+      frame.setPointerCapture(event.pointerId);
+      last = { x: event.clientX, y: event.clientY };
+    });
+    frame.addEventListener("pointermove", event => {
+      const view = last && this.#still.view();
+      if ( !view ) return;
+      move((event.clientX - last.x) / view.scale, (event.clientY - last.y) / view.scale);
+      last = { x: event.clientX, y: event.clientY };
+    });
+    for ( const over of ["pointerup", "pointercancel"] ) frame.addEventListener(over, () => { last = null; });
+    frame.addEventListener("wheel", event => {
+      if ( !this.#still.view() ) return;
+      event.preventDefault();
+      if ( event.deltaY ) zoom(event.deltaY < 0 ? 1.1 : 1 / 1.1);
+    }, { passive: false });
+    frame.addEventListener("keydown", event => {
+      const step = event.shiftKey ? 40 : 10;
+      const keys = {
+        ArrowLeft: () => move(-step, 0), ArrowRight: () => move(step, 0), ArrowUp: () => move(0, -step), ArrowDown: () => move(0, step),
+        "+": () => zoom(1.1), "=": () => zoom(1.1), "-": () => zoom(1 / 1.1)
+      };
+      if ( !keys[event.key] ) return;
+      event.preventDefault();
+      // The arrow keys also pan the map.
+      event.stopPropagation();
+      keys[event.key]();
+    });
   }
 
   _onChangeForm(formConfig, event) {
     super._onChangeForm(formConfig, event);
-    this.#arrange();
+    // Zooming only moves the art. Drawing everything anew for each turn of the wheel would reload an animation's video.
+    if ( isZoom(event) ) this.#place({});
+    else this.#arrange();
   }
 
   /** Show only the fields that matter for the chosen roll and effect. */
@@ -150,6 +239,7 @@ export class TriggerEditor extends HandlebarsApplicationMixin(ApplicationV2) {
     form.elements.size.value = sizes.includes(size) ? size : "medium";
     form.elements.text.placeholder = defaultText({ when, value }, value);
     if ( this.rendered ) this.setPosition({ height: "auto" });
+    this.#preview();
   }
 
   /** The trigger as the form has it now. */

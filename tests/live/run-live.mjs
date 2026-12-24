@@ -82,7 +82,7 @@ const check = (name, ok, detail = "") => {
 const recorder = () => {
   window.trSeen = []; window.trMacro = 0;
   new MutationObserver(list => {
-    for ( const m of list ) for ( const n of m.addedNodes ) if ( n.classList?.contains("triggered-stage") ) {
+    for ( const m of list ) for ( const n of m.addedNodes ) if ( n.classList?.contains("triggered-stage") && !n.classList.contains("tr-still") ) {
       window.trSeen.push({ cls: n.className, text: n.querySelector(".tr-text")?.textContent, name: n.querySelector(".tr-name")?.textContent,
         art: n.querySelector(".tr-art > *")?.getAttribute("src"), clip: n.querySelector(".tr-clip")?.getAttribute("src"),
         color: n.style.getPropertyValue("--tr-color") });
@@ -102,7 +102,7 @@ try {
     const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 } });
     await ctx.addInitScript(recorder);
     const page = await ctx.newPage();
-    page.on("pageerror", e => /chat-trigger|triggered/i.test(e.stack ?? "") ? errors.push(`[${phase}] ${e.stack}`) : others.add(String(e)));
+    page.on("pageerror", e => /chat-trigger|triggered/i.test(e.stack ?? "") ? errors.push(`[${phase}] ${e.stack}`) : others.add(`[${phase}] ${e.stack}`));
     page.on("console", m => { if ( ["error", "warning"].includes(m.type()) && /chat-trigger|triggered/i.test(`${m.text()} ${m.location().url}`) ) errors.push(`[${phase}] ${m.text()}`); });
     await login(page, user);
     return page;
@@ -170,7 +170,7 @@ try {
   };
   const reset = () => Promise.all(both.map(p => p.evaluate(async MOD => {
     game.modules.get(MOD).api.clear();
-    while ( document.querySelector(".triggered-stage") ) await new Promise(r => setTimeout(r, 30));
+    while ( document.querySelector("body > .triggered-stage") ) await new Promise(r => setTimeout(r, 30));
     window.trSeen = []; window.trMacro = 0;
   }, MOD)));
   /** Roll on one client with the d20 fixed, and give what appeared on each. */
@@ -322,8 +322,52 @@ try {
     return { bottom: r.bottom, screen: innerHeight, onTop: e.contains(at) };
   });
   check("the editor's buttons are in view without scrolling", saveButton.onTop && saveButton.bottom <= saveButton.screen, say(saveButton));
+  // Framing the art: drag, scroll, reset.
+  const art = () => page.evaluate(() => {
+    const e = document.querySelector(".triggered-editor"), a = e.querySelector(".tr-art > *");
+    return a && { x: Number(e.elements.artX.value), y: Number(e.elements.artY.value), zoom: Number(e.elements.zoom.value),
+      left: parseFloat(a.style.left), top: parseFloat(a.style.top), width: parseFloat(a.style.width), height: parseFloat(a.style.height),
+      src: a.getAttribute("src"), text: e.querySelector(".tr-text").textContent, example: e.querySelector(".tr-example").textContent };
+  });
+  await page.waitForFunction(() => document.querySelector(".triggered-editor .tr-art > *")?.style.width);
+  const first = await art();
+  check("the preview shows the character's art and words", /PaladinSword/.test(first.src) && first.text === "Smite!" && /TR Lyra/.test(first.example), say(first));
+  const spot = await page.$eval(".triggered-editor .tr-art", e => { const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+  await page.mouse.move(spot.x, spot.y);
+  for ( let n = 0; n < 12; n++ ) await page.mouse.wheel(0, -100);
+  await page.waitForTimeout(200);
+  const closer = await art();
+  check("scrolling zooms in on the same point", closer.zoom > 2.5 && closer.width > first.width * 2.5 && Math.abs(closer.y - first.y) < 1, say(closer));
+  await page.mouse.down();
+  await page.mouse.move(spot.x + 40, spot.y + 15, { steps: 5 });
+  await page.mouse.up();
+  const dragged = await art();
+  check("dragging moves the art with the pointer", dragged.left > closer.left && dragged.top > closer.top && dragged.x < closer.x && dragged.y < closer.y, say(dragged));
+  await page.mouse.down();
+  await page.mouse.move(spot.x + 40, spot.y + 700, { steps: 5 });
+  await page.mouse.up();
+  const edge = await art();
+  check("the art can't be dragged out of the strip", edge.top <= 0.01 && edge.top + edge.height >= 99.99 && edge.left <= 0.01 && edge.left + edge.width >= 99.99, say(edge));
+  await page.focus(".triggered-editor .tr-frame");
+  await page.keyboard.press("ArrowUp");
+  const nudged = await art();
+  check("the arrow keys move it too", nudged.y > edge.y, say(nudged));
+  await page.click('.triggered-editor [data-action="reset"]');
+  const back = await art();
+  check("Reset art puts it back", back.zoom === 1 && Math.abs(back.x - 50) < 0.1 && Math.abs(back.y - 32) < 0.1, say(back));
+  await page.mouse.move(spot.x, spot.y);
+  for ( let n = 0; n < 10; n++ ) await page.mouse.wheel(0, -100);
+  await page.mouse.down();
+  await page.mouse.move(spot.x + 25, spot.y + 5, { steps: 5 });
+  await page.mouse.up();
+  await page.waitForTimeout(200);
+  const framed = await art();
+  await page.screenshot({ path: join(SHOTS, "3b-editor-framed.png") });
   await reset();
   await page.click('.triggered-editor [data-action="try"]');
+  await page.waitForFunction(() => document.querySelector("body > .triggered-stage .tr-art > *")?.style.width);
+  const played = await page.evaluate(() => [...document.querySelectorAll("body > .triggered-stage .tr-art > *")].map(a => ["left", "top", "width", "height"].map(k => parseFloat(a.style[k]))));
+  check("the cut-in plays with the framing from the preview", played.length === 2 && played.every(p => ["left", "top", "width", "height"].every((k, i) => Math.abs(p[i] - framed[k]) < 0.5)), say({ played, framed }));
   await page.waitForTimeout(500);
   r = await Promise.all(both.map(x => x.evaluate(() => ({ seen: window.trSeen }))));
   check("Try it plays unsaved changes on the GM's screen only", count(r) === "1,0" && r[0].seen[0].text === "Smite!", say(r));
@@ -332,6 +376,7 @@ try {
   await page.waitForTimeout(400);
   let saved = await page.evaluate(MOD => game.settings.get(MOD, "triggers"), MOD);
   check("saving keeps the change and the other trigger", saved.length === 2 && saved[0].effect === "cleave" && saved[0].text === "Smite!" && saved[0].when === "critical" && saved[0].color === "" && saved[1].id === "f", say(saved));
+  check("and the art's framing", Math.abs(saved[0].zoom - framed.zoom) < 0.001 && Math.abs(saved[0].artX - framed.x) < 0.01 && Math.abs(saved[0].artY - framed.y) < 0.01, say(saved[0]));
   await page.click('#triggered-list li:first-child input[type="checkbox"]');
   await page.waitForTimeout(400);
   saved = await page.evaluate(MOD => game.settings.get(MOD, "triggers"), MOD);
@@ -351,8 +396,85 @@ try {
   await page.click('.triggered-editor button[type="submit"]');
   await page.waitForSelector("#triggered-list li");
   saved = await page.evaluate(MOD => game.settings.get(MOD, "triggers"), MOD);
-  check("a new trigger starts as any player's critical hit with Slash", saved.length === 1 && saved[0].actorId === "party" && saved[0].when === "critical" && saved[0].effect === "slash", say(saved));
+  check("a new trigger starts as any player's critical hit with Rip", saved.length === 1 && saved[0].actorId === "party" && saved[0].when === "critical" && saved[0].effect === "rip", say(saved));
   await page.evaluate(() => { for ( const a of foundry.applications.instances.values() ) if ( /^triggered/.test(a.id) ) a.close(); });
+
+  phase = "drawn effects";
+  const GS = `modules/${MOD}/tests/live/green-screen.webm`;
+  /** What's on the canvas of the effect showing now, at a few spots: red, green, blue and opacity. */
+  const spots = p => p.evaluate(async () => {
+    const c = document.querySelector("body > .triggered-stage .tr-canvas");
+    if ( !c ) return null;
+    const copy = Object.assign(document.createElement("canvas"), { width: 100, height: 100 }), g = copy.getContext("2d");
+    g.drawImage(c, 0, 0, 100, 100);
+    const at = (x, y) => [...g.getImageData(x, y, 1, 1).data];
+    const all = g.getImageData(0, 0, 100, 100).data;
+    let green = 0, painted = 0;
+    for ( let i = 0; i < all.length; i += 4 ) if ( all[i + 3] > 200 ) { painted++; if ( all[i + 1] > 150 && all[i] < 60 && all[i + 2] < 110 ) green++; }
+    return { corner: at(2, 2), middle: at(50, 50), painted, green };
+  });
+  await setTriggers([T({ id: "c", effect: "rip" })]);
+  r = await rollOn(player, 20, { wait: 100 });
+  await Promise.all(both.map(p => p.waitForSelector("body > .triggered-stage.tr-rip .tr-canvas", { state: "attached", timeout: 3000 }).catch(() => {})));
+  await page.waitForTimeout(450);
+  let seen = await Promise.all(both.map(spots));
+  check("Rip tears open on both screens", seen.every(s => s && s.painted > 1000 && s.corner[3] === 0), say(seen));
+  await setTriggers([T({ id: "g", effect: "frame", clip: GS, size: "large", artX: 50, artY: 45, zoom: 1.5 })]);
+  await page.waitForTimeout(3000);
+  await rollOn(player, 20, { wait: 100 });
+  await Promise.all(both.map(p => p.waitForSelector("body > .triggered-stage.tr-own .tr-canvas", { state: "attached", timeout: 3000 }).catch(() => {})));
+  await page.waitForTimeout(400);
+  seen = await Promise.all(both.map(spots));
+  const pink = c => c[0] > 180 && c[1] < 60 && c[2] > 180;
+  check("a green-screen animation loses its green, and shows the art", seen.every(s => s && s.painted > 1000 && s.corner[3] === 0 && s.green === 0 && s.middle[3] > 200 && !pink(s.middle)), say(seen));
+  await page.waitForTimeout(2500);
+  r = await Promise.all(both.map(x => x.evaluate(() => ({ seen: window.trSeen, left: document.querySelectorAll("body > .triggered-stage").length }))));
+  check("it plays once each and clears", count(r) === "1,1" && r.every(x => x.left === 0), say(r));
+  const lost = await page.evaluate(async MOD => {
+    const api = game.modules.get(MOD).api;
+    return [await api.play({ effect: "frame", clip: "nowhere/none.webm" }), await api.play({ effect: "rip" })];
+  }, MOD);
+  for ( let i = errors.length - 1; i >= 0; i-- ) if ( /nowhere|404/.test(errors[i]) ) errors.splice(i, 1);
+  check("a missing animation is skipped and doesn't block the next effect", lost.join() === "false,true", say(lost));
+
+  await setTriggers([T({ id: "g" })]);
+  await page.evaluate(MOD => new (game.settings.menus.get(`${MOD}.configureTriggers`).type)().render({ force: true }), MOD);
+  await page.click('#triggered-list li:first-child [data-action="edit"]');
+  await page.waitForSelector(".triggered-editor select[name=effect]");
+  await page.selectOption(".triggered-editor select[name=effect]", "frame");
+  await page.waitForTimeout(300);
+  const ownFields = await shownFields();
+  check("the editor shows an animation's own fields", ["Clip", "Colour to remove", "Colour for the art", "Art", "Art zoom"].every(f => ownFields.includes(f)) && !ownFields.includes("Words"), say(ownFields));
+  await page.fill(".triggered-editor file-picker[name=clip] input", GS);
+  await page.keyboard.press("Tab");
+  const drawn = await page.waitForSelector(".triggered-editor .tr-own .tr-canvas", { timeout: 15000 }).then(() => true, () => false);
+  await page.waitForTimeout(500);
+  const where = () => page.$eval(".triggered-editor", e => ({ x: Number(e.elements.artX.value), y: Number(e.elements.artY.value), zoom: Number(e.elements.zoom.value) }));
+  const box2 = await page.$eval(".triggered-editor .tr-frame", e => { const b = e.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; });
+  await page.mouse.move(box2.x, box2.y);
+  for ( let n = 0; n < 6; n++ ) await page.mouse.wheel(0, -100);
+  const before = await where();
+  await page.mouse.down();
+  await page.mouse.move(box2.x + 30, box2.y + 10, { steps: 4 });
+  await page.mouse.up();
+  const after = await where();
+  check("its art can be dragged and zoomed in the preview", drawn && before.zoom > 1.5 && after.x < before.x && after.y < before.y, say({ drawn, before, after }));
+  await page.screenshot({ path: join(SHOTS, "3c-editor-green-screen.png") });
+  const inView = await page.$eval('.triggered-editor button[type="submit"]', e => e.getBoundingClientRect().bottom <= innerHeight);
+  await page.click('.triggered-editor button[type="submit"]');
+  await page.waitForFunction(() => !document.querySelector(".triggered-editor"));
+  await page.waitForTimeout(400);
+  saved = await page.evaluate(MOD => game.settings.get(MOD, "triggers"), MOD);
+  check("and saved, with the buttons still in view", inView && saved[0].effect === "frame" && saved[0].clip === GS && saved[0].cut === "" && Math.abs(saved[0].artX - after.x) < 0.01, say(saved[0]));
+  await page.evaluate(() => { for ( const a of foundry.applications.instances.values() ) if ( /^triggered/.test(a.id) ) a.close(); });
+  await page.waitForFunction(() => !document.querySelector("#triggered-list"));
+  for ( const [name, effect, size] of [["10-rip", "rip", "medium"], ["11-green-screen", "frame", "large"]] ) {
+    await reset();
+    await page.evaluate(({ MOD, effect, size, clip, hero }) => { game.modules.get(MOD).api.play({ effect, size, clip, zoom: 1.5 }, { actor: game.actors.get(hero) }); }, { MOD, effect, size, clip: GS, hero: ids.hero });
+    await page.waitForSelector("body > .triggered-stage .tr-canvas");
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: join(SHOTS, `${name}.png`) });
+  }
 
   if ( HAS_SEQ ) {
     phase = "on the token";
